@@ -50,7 +50,8 @@
             "amountInvalid": "Please enter a valid amount",
             "passwordMin": "Password must be at least {min} characters"
         },
-        "export": "Export CSV"
+        "export": "Export CSV",
+        "detail": "Details"
     },
     "components": {
         "isSetup": {

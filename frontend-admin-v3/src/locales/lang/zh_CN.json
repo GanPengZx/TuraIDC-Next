@@ -50,7 +50,8 @@
             "amountInvalid": "请输入有效金额",
             "passwordMin": "密码至少 {min} 位"
         },
-        "export": "导出 CSV"
+        "export": "导出 CSV",
+        "detail": "详情"
     },
     "components": {
         "isSetup": {

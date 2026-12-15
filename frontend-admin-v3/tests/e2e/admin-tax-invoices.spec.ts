@@ -129,7 +129,7 @@ test.describe('开票管理', () => {
     await mockAdminApi(page, posted);
 
     await page.goto('/admin/finance/tax-invoices');
-    await page.getByText('IV20261215100001001').click();
+    await page.getByText('详情', { exact: true }).first().click();
 
     // pending 状态：应出现「审核通过」与「驳回」，不应出现「开具发票」
     await expect(page.getByRole('button', { name: '审核通过' })).toBeVisible();
@@ -146,7 +146,7 @@ test.describe('开票管理', () => {
     await mockAdminApi(page, posted);
 
     await page.goto('/admin/finance/tax-invoices');
-    await page.getByText('IV20261215100001001').click();
+    await page.getByText('详情', { exact: true }).first().click();
 
     await page.getByRole('button', { name: '审核通过' }).click();
 
