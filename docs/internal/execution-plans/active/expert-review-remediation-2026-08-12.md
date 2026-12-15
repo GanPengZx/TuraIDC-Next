@@ -42,11 +42,40 @@ owner: backend-platform
 
 - [x] 1. 换绑安全修复（后端 + 前端 + 回归测试）
 - [x] 2. 密码策略 min:8
-- [x] 3. 履约锁 Fail-Closed
+- [ ] 3. 履约锁 Fail-Closed —— **2026-12-15 复核发现文档与代码不一致，重新打开**
 - [x] 4. 升级履约内部锁
 - [x] 5. 共享账单状态常量补齐
 - [x] 6. 支付宝回调 URL 兜底修复
 - [x] 7. 文档索引与 .gitignore 清理
+
+### 第 3 项的冲突记录（2026-12-15）
+
+`backend/app/Services/Finance/PaymentService.php:3049-3062` 当前实现：
+
+```php
+try {
+    $lock = Cache::lock("lock:paid-order-fulfillment:{$orderId}", 1500);
+    $acquired = $lock->get();
+} catch (Throwable $exception) {
+    Log::warning('[支付后自动开通] 订单履约锁不可用，降级继续履约', [...]);
+    $this->fulfillPaidOrderById($orderId);   // ← 无锁降级
+
+    return;
+}
+```
+
+而本计划验收项写的是「支付后履约锁异常时 Fail-Closed（抛错走队列重试），不再无锁降级履约」，
+决策日志也登记为已完成。**两者冲突**：锁后端异常（Redis 挂）时仍会无锁调用上游。
+
+风险：Redis 不可用期间，同一订单可能被多路并发履约，重复调用上游开通接口。
+`fulfillment_pending` 兜底只能补救「漏履约」，不能阻止「重复履约」。
+
+处理方式：保留本计划在 `active/`，把第 3 项重新打开。修复方向二选一，需产品确认：
+
+- A. 改为 Fail-Closed：锁获取异常时抛 `BusinessException` 交给队列退避重试（与文档口径一致）；
+- B. 保留降级但补幂等：`fulfillPaidOrderById` 内部以数据库唯一约束挡住重复开通，并在文档里改正验收口径。
+
+未确认前不动代码，避免把「有意的降级设计」误改成故障。
 
 ## 决策日志
 

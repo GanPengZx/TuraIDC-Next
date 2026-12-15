@@ -6,7 +6,7 @@ owner: backend-platform
 
 # 代理折扣设计
 
-本文定义与会员等级完全独立的代理折扣体系，覆盖计价规则、数据模型、接口与三端展示，对应实施计划见 [代理折扣实施计划](../../execution-plans/active/2026-08-20-agent-discount.md)。
+本文定义与会员等级完全独立的代理折扣体系，覆盖计价规则、数据模型、接口与三端展示，对应实施计划见 [代理折扣实施计划](../../execution-plans/completed/2026-08-20-agent-discount.md)。
 
 ## 1. 目标
 

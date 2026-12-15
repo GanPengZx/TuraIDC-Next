@@ -12,6 +12,7 @@
 | [Zjmf 定时任务系统解析](backend/zjmf-scheduler-analysis.md)                     | needs-review | Zjmf 定时任务系统源码深度解析。                                  |
 | [Zjmf 新购续费单据对比](backend/zjmf-purchase-renewal-document-comparison.md)   | needs-review | Zjmf 与 TuraIDC 新购/续费单据创建流程对比与同步创建验证。        |
 | [产品类型与一级菜单重构方案](product/product-type-and-primary-menu-refactor.md) | needs-review | 产品类型与一级菜单的结构方案。                                   |
+| [与智简魔方财务的能力差距评估](product/zjmf-capability-gap-2026-12-15.md)       | current      | 逐域对比魔方 V3.7.9，量化差距与优先级排序。                      |
 | [代理折扣设计](backend/2026-08-20-agent-discount-design.md)                     | active       | 代理折扣体系：与会员等级独立、矩阵折扣、成本价保护与优惠券兼容。 |
 | [开放 API（Open API v2）设计文档](backend/2026-08-24-open-api-design.md)        | active       | API Key 认证、业务域×读写 scope、实例间对接与转售链路。          |
 | [项目官网首页（site-web）设计](frontend/site-web-landing-design.md)             | current      | 单页产品首页的定位、页面结构、SEO 口径与已知取舍。               |

@@ -1,6 +1,6 @@
 ---
-status: active
-updated: 2026-11-01
+status: completed
+updated: 2026-12-15
 owner: backend + frontend
 ---
 

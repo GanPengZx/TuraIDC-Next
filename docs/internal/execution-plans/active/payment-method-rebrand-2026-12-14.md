@@ -23,7 +23,7 @@ owner: backend + frontend-admin-v3 + frontend-user-v4-console
 参照 `E:/new-api` 的 `PayMethods = [{name, icon, type}]`：展示目录独立成表，用户端只下发
 `name / icon / type`，图标支持令牌名或 `http(s)` 地址。
 
-关联计划：[易支付 / GorixPay 原路退款与支付渠道多实例](epay-refund-and-multi-instance-2026-12-09.md)
+关联计划：[易支付 / GorixPay 原路退款与支付渠道多实例](../completed/epay-refund-and-multi-instance-2026-12-09.md)
 （渠道多实例解决「钱从哪家进来」，本计划解决「用户看到什么」，两者互不改写）。
 
 ## 范围与验收

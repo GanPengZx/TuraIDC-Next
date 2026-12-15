@@ -494,7 +494,7 @@ ProvidesProductStatusMapping
 - 目录内的商品索引、概览子卡 key 统一用「层级:ID」，避免二级与三级 ID 相同互相覆盖。
 
 回归测试：`backend/tests/Feature/SiteProductGroupIsolationTest.php`。
-实施与验证记录见[商品分类层级与登录注册导向修复](../../execution-plans/active/product-category-hierarchy-and-console-routing-fix-2026-10-05.md)。
+实施与验证记录见[商品分类层级与登录注册导向修复](../../execution-plans/completed/product-category-hierarchy-and-console-routing-fix-2026-10-05.md)。
 
 ## 14. 最终验收清单
 

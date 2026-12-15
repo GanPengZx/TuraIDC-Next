@@ -1,6 +1,6 @@
 ---
-status: 进行中
-updated: 2026-09-16
+status: completed
+updated: 2026-12-15
 owner: backend
 ---
 

@@ -1,6 +1,6 @@
 ---
-status: active
-updated: 2026-12-10
+status: completed
+updated: 2026-12-15
 owner: backend + frontend-user-v4-console + frontend-admin-v3
 ---
 

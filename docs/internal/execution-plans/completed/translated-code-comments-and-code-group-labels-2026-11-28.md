@@ -1,6 +1,6 @@
 ---
-status: active
-updated: 2026-11-28
+status: completed
+updated: 2026-12-15
 owner: maintainer
 ---
 
