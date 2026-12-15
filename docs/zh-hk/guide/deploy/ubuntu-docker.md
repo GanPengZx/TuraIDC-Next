@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker.md
-sourceHash: c65405093e494fdfca1d7481820011c3dd01e13341f3e9643ff205b9f84bb37c
+sourceHash: b13ae13573dbb521144cd07ae7152d08514c1fd8f4c9f6c6549b4464b709a7a4
 generated: zh-hk
 ---
 
@@ -161,20 +161,20 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 
 四步流程：
 
-| 步驟 | 內容 |
-| ---- | ---- |
-| 1. 環境檢測 | PHP 擴展、目錄權限、`.env` 可寫性 |
-| 2. 依賴測試 | 數據庫連通性、Redis 連通性（填了才測） |
+| 步驟        | 內容                                            |
+| ----------- | ----------------------------------------------- |
+| 1. 環境檢測 | PHP 擴展、目錄權限、`.env` 可寫性               |
+| 2. 依賴測試 | 數據庫連通性、Redis 連通性（填了才測）          |
 | 3. 站點配置 | 站點名、四個地址、數據庫、Redis、管理員賬號密碼 |
-| 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖 |
+| 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖   |
 
 ### 該用哪個
 
-| 場景 | 選擇 | 原因 |
-| ---- | ---- | ---- |
-| Docker 部署 | **A（默認）** | 地址與數據庫已在 `.env` 配好，entrypoint 自動完成，不需要再填一遍 |
-| 裸機 / 寶塔部署 | **B** | 沒有 entrypoint，靠嚮導生成 `.env` 與建庫 |
-| Docker 但想用嚮導 | B 也可以 | 見下方「用嚮導替代手改 .env」 |
+| 場景              | 選擇          | 原因                                                              |
+| ----------------- | ------------- | ----------------------------------------------------------------- |
+| Docker 部署       | **A（默認）** | 地址與數據庫已在 `.env` 配好，entrypoint 自動完成，不需要再填一遍 |
+| 裸機 / 寶塔部署   | **B**         | 沒有 entrypoint，靠嚮導生成 `.env` 與建庫                         |
+| Docker 但想用嚮導 | B 也可以      | 見下方「用嚮導替代手改 .env」                                     |
 
 ### 用嚮導替代手改 .env（Docker 場景）
 
@@ -190,6 +190,7 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 > 唯一配置源是 compose 的 `deploy/docker/.env`。所以嚮導寫入的配置在**容器重啟後會被覆蓋**。
 >
 > 結論：
+>
 > - **Docker 生產部署** → 以 compose 的 `.env` 為準，用方式 A（自動初始化），不要依賴嚮導
 > - **嚮導的價值場景** → 裸機 / 寶塔部署（沒有 entrypoint 覆蓋問題），見 [裸機部署](bare-metal.md)
 > - 想在 Docker 裡用嚮導試玩 → 可以，但重啟後配置回滾

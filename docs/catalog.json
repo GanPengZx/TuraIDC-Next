@@ -202,6 +202,12 @@
       "review_by": "2026-12-13"
     },
     {
+      "path": "guide/deploy/ubuntu-docker-walkthrough.md",
+      "status": "current",
+      "summary": "从零到上线的完整操作过程：逐步命令、验证方法、排错对照表、检查清单与可粘贴速查脚本。",
+      "review_by": "2027-12-15"
+    },
+    {
       "path": "guide/deploy/ubuntu-docker.md",
       "status": "current",
       "summary": "Ubuntu 22.04/24.04 + 已装 Docker 的完整部署指南：环境准备、必改配置、启动验证、HTTPS 反代、日常运维与排错。",
