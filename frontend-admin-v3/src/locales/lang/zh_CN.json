@@ -3101,7 +3101,8 @@
             "syncUpstreamDescription": "同步上游描述",
             "descriptionAutoSync": "描述自动同步",
             "descriptionSyncSettings": "同步设置",
-            "descriptionSyncFailed": "描述同步失败"
+            "descriptionSyncFailed": "描述同步失败",
+            "syncFromUpstream": "同步上游"
         },
         "coupons": {
             "add": "添加",
@@ -3611,6 +3612,20 @@
             "categoryWithId": "分类 #{id}",
             "unlimited": "不限",
             "validationExtra": "{first}（另有 {count} 项未通过校验）"
+        },
+        "catalogSync": {
+            "title": "同步上游",
+            "target": "同步对象",
+            "productCount": "将同步该范围下的 {count} 个商品",
+            "description": "同步描述",
+            "price": "同步价格",
+            "config": "同步配置",
+            "priceHint": "「同步价格」包含商品价格与配置项价格；同步配置只拉配置项结构与取值，不改价格。",
+            "confirm": "开始同步",
+            "selectOne": "请至少选择一个同步项",
+            "failed": "同步上游失败，请稍后重试",
+            "pricingResult": "价格与配置同步完成：成功 {synced} 个，跳过 {skipped} 个",
+            "descriptionResult": "描述同步完成：更新 {changed} 个，一致/跳过 {skipped} 个，失败 {failed} 个"
         }
     },
     "result": {

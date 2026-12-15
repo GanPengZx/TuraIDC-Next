@@ -3101,7 +3101,8 @@
             "syncUpstreamDescription": "Sync description from upstream",
             "descriptionAutoSync": "Auto sync description",
             "descriptionSyncSettings": "Sync settings",
-            "descriptionSyncFailed": "Failed to sync description"
+            "descriptionSyncFailed": "Failed to sync description",
+            "syncFromUpstream": "Sync from upstream"
         },
         "coupons": {
             "add": "Add",
@@ -3611,6 +3612,20 @@
             "categoryWithId": "Category #{id}",
             "unlimited": "Unlimited",
             "validationExtra": "{first} ({count} more items failed validation)"
+        },
+        "catalogSync": {
+            "title": "Sync from upstream",
+            "target": "Target",
+            "productCount": "{count} products in this scope will be synced",
+            "description": "Sync descriptions",
+            "price": "Sync prices",
+            "config": "Sync config options",
+            "priceHint": "\"Sync prices\" covers product prices and config option prices; \"Sync config options\" only refreshes option structure and values, never prices.",
+            "confirm": "Start sync",
+            "selectOne": "Select at least one item to sync",
+            "failed": "Upstream sync failed, please try again later",
+            "pricingResult": "Price & config sync finished: {synced} succeeded, {skipped} skipped",
+            "descriptionResult": "Description sync finished: {changed} updated, {skipped} unchanged/skipped, {failed} failed"
         }
     },
     "result": {
