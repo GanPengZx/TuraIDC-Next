@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace App\Services\Finance;
 
+use App\Constants\BillingCycle;
 use App\Constants\InvoiceStatus;
 use App\Constants\InvoiceType;
 use App\Constants\OrderStatus;
 use App\Constants\OrderType;
 use App\Constants\PaymentStatus;
+use App\Constants\ServiceStatus;
 use App\Exceptions\BusinessException;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Service;
 use App\Models\User;
 use App\Services\Order\Concerns\HandlesOrderCalculation;
 use App\Services\ProductCatalog\ProductCatalogService;
@@ -118,6 +121,23 @@ class CheckoutService
                     // innodb_lock_wait_timeout（默认 50 秒）直接 SQLSTATE 1205 → 下单 500。
                     $this->assertPurchaseRequires($product, $userId);
 
+                    // 试用下单：商品必须真的开放试用（开关+天数），且按商品配置
+                    // 限制每用户一次——否则试用会被当成「免费拿一台」反复薅。
+                    if ($billingCycle === BillingCycle::ON_TRIAL) {
+                        throw_unless($product->hasTrial(), new BusinessException('该商品未开放试用'));
+
+                        if ((int) ($product->trial_once_per_user ?? 1) === 1) {
+                            $existingTrial = Service::query()
+                                ->where('user_id', $userId)
+                                ->where('product_id', (int) $product->id)
+                                ->where('billing_cycle', BillingCycle::ON_TRIAL)
+                                ->whereNotIn('status', [ServiceStatus::CANCELLED])
+                                ->exists();
+
+                            throw_if($existingTrial, new BusinessException('该商品每人仅可试用一次'));
+                        }
+                    }
+
                     $normalizedConfig = $this->normalizeConfig($product, $rawConfig);
                     $fingerprint = $this->checkoutSecurityService->buildCheckoutFingerprint(
                         $product->id, $billingCycle, $quantity, $normalizedConfig, $userCouponId
@@ -176,7 +196,12 @@ class CheckoutService
                     // 预扣库存并把实际预扣量写入快照：取消/退款侧（StockReservation::restore）
                     // 按该记录精确回补，避免对未预扣订单（库存 0 或 -1 无上限）误加库存
                     $invoiceConfigSnapshot['stock_reserved'] = StockReservation::reserve($product, $quantity);
-                    throw_if($amount <= 0, new BusinessException('无效的计费周期'));
+                    // 试用单可以是 0 元（免费试用）：金额校验只对普通周期生效，
+                    // 试用资格与「每人一次」在进事务前已校验过。
+                    throw_if(
+                        $billingCycle !== BillingCycle::ON_TRIAL && $amount <= 0,
+                        new BusinessException('无效的计费周期')
+                    );
 
                     $couponPayload = $this->couponService->reserveOwnedCouponForInvoice(
                         $userCouponId, $userId, $product, $billingCycle, $amount, InvoiceType::NEW_PURCHASE
