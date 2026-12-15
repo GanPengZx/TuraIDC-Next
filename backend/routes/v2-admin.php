@@ -13,8 +13,10 @@ use App\Http\Controllers\Admin\V2\CouponProductGroupController;
 use App\Http\Controllers\Admin\V2\CpuModelCatalogController;
 use App\Http\Controllers\Admin\V2\CustomerGroupController;
 use App\Http\Controllers\Admin\V2\CustomerGroupDiscountController;
+use App\Http\Controllers\Admin\V2\BroadcastController;
 use App\Http\Controllers\Admin\V2\ContractController;
 use App\Http\Controllers\Admin\V2\CreditController;
+use App\Http\Controllers\Admin\V2\CustomerCareController;
 use App\Http\Controllers\Admin\V2\DashboardController;
 use App\Http\Controllers\Admin\V2\DatabaseStatusController;
 use App\Http\Controllers\Admin\V2\EnterpriseVerificationController;
@@ -55,6 +57,7 @@ use App\Http\Controllers\Admin\V2\TaxInvoiceController;
 use App\Http\Controllers\Admin\V2\TicketController;
 use App\Http\Controllers\Admin\V2\TicketDeliveryController;
 use App\Http\Controllers\Admin\V2\TicketPreReplyController;
+use App\Http\Controllers\Admin\V2\TicketSatisfactionController;
 use App\Http\Controllers\Admin\V2\TwoFactorController;
 use App\Http\Controllers\Admin\V2\UserController;
 use App\Http\Controllers\Admin\V2\UserServiceController;
@@ -290,6 +293,9 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
     Route::middleware(['permission:'.AdminPermissions::TICKET_LIST])->group(function (): void {
         Route::get('/tickets/summary', [TicketController::class, 'summary']);
         Route::get('/tickets/admin-users', [TicketController::class, 'adminUsers']);
+        // 满意度统计：看统计与工单列表同权限
+        Route::get('/tickets/satisfaction/summary', [TicketSatisfactionController::class, 'summary']);
+        Route::get('/tickets/satisfaction/negative', [TicketSatisfactionController::class, 'negative']);
         Route::get('/tickets', [TicketController::class, 'index']);
         Route::get('/tickets/{ticket}/replies', [TicketController::class, 'replies']);
         Route::get('/tickets/{ticket}/upstream-delivery/logs', [TicketDeliveryController::class, 'ticketLogs']);
@@ -611,6 +617,18 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
         Route::put('/alert/config', [AlertController::class, 'save']);
         Route::post('/alert/test', [AlertController::class, 'test'])->middleware('throttle:10,1');
         Route::post('/alert/patrol', [AlertController::class, 'runPatrol'])->middleware('throttle:5,1');
+
+        // 站内信群发：会触达全部客户，属高风险操作，与系统设置同级授权。
+        Route::get('/broadcasts/preview', [BroadcastController::class, 'preview']);
+        Route::get('/broadcasts', [BroadcastController::class, 'index']);
+        Route::get('/broadcasts/{batch}', [BroadcastController::class, 'show'])->whereNumber('batch');
+        Route::post('/broadcasts', [BroadcastController::class, 'send'])->middleware('throttle:3,1,admin-broadcast');
+
+        // 客户关怀配置：只改设置，不触发发送（发送由每日定时任务执行）
+        Route::get('/customer-care/config', [CustomerCareController::class, 'config']);
+        Route::put('/customer-care/config', [CustomerCareController::class, 'save']);
+        // 手动跑一轮：配置后立刻验证效果，不用等次日
+        Route::post('/customer-care/run', [CustomerCareController::class, 'run'])->middleware('throttle:3,1,admin-customer-care');
     });
 
     Route::middleware(['permission:'.AdminPermissions::OPEN_API_MANAGE])->group(function (): void {
