@@ -158,16 +158,10 @@
         box.scrollTop = box.scrollHeight;
     }
 
-    // 部署令牌：页面以 ?token=xxx 打开，后续请求携带 X-Install-Token 头，
-    // 不在表单中出现、不写入 .env。
-    var installToken = @json($install_token ?? '');
-
     function api(url, body) {
-        var headers = { 'Content-Type': 'application/json' };
-        if (installToken) headers['X-Install-Token'] = installToken;
         return fetch(url, {
             method: 'POST',
-            headers: headers,
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body || {})
         }).then(function (response) {
             return response.json().then(function (data) { return { status: response.status, data: data }; });
