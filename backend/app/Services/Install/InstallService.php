@@ -74,6 +74,43 @@ class InstallService
      *
      * @return list<array{name: string, required: bool, passed: bool, message: string}>
      */
+    /**
+     * 补齐 Laravel 运行期目录。
+     *
+     * 全新 clone 后 `storage/framework/{views,cache/data,sessions}` 并不存在：
+     * git 只跟踪 `storage/framework/.gitignore`（内容为 `*` + `!.gitignore`），
+     * 子目录不会被创建。而 Laravel 在渲染视图时要求视图缓存目录可写，
+     * 缺失会直接抛 `Please provide a valid cache path`，向导首页 500 ——
+     * 恰好在最需要向导的全新部署场景里挂掉。
+     *
+     * 这里在进入向导前自愈，而不是写进部署文档让人手工 mkdir：
+     * 向导的定位就是「让首次部署不用看文档也能装完」。
+     */
+    public function ensureRuntimeDirectories(): void
+    {
+        $directories = [
+            storage_path('framework/views'),
+            storage_path('framework/cache'),
+            storage_path('framework/cache/data'),
+            storage_path('framework/sessions'),
+            storage_path('logs'),
+            base_path('bootstrap/cache'),
+        ];
+
+        foreach ($directories as $directory) {
+            if (is_dir($directory)) {
+                continue;
+            }
+
+            // 权限不足时静默跳过：后续的写入会以更明确的错误暴露问题，
+            // 在这里抛错只会让「目录不可建」和「缓存不可写」两种情况混在一起。
+            @mkdir($directory, 0755, true);
+        }
+    }
+
+    /**
+     * 环境检测项。
+     */
     public function requirements(): array
     {
         // 环境要求由 EnvironmentRequirements 统一定义，安装向导与 app:doctor

@@ -76,4 +76,64 @@ final class Money
     {
         return number_format(self::round($value), 2, '.', '');
     }
+
+    /**
+     * 金额转整数分。
+     *
+     * 与上面的 float 运算并存，不是重复：两者解决的精度问题不同。
+     *
+     * - add/multiply 走 float + 末尾一次舍入，适合「一次运算、结果落库」的常规场景；
+     * - toCents/fromCents 走**字符串切分**，全程不进 float，适合
+     *   「多笔金额累加后必须与逐笔金额之和严格相等」的对账场景（开票金额、信用额度）。
+     *
+     * 为什么后者不能用 float：float 的表示误差在累加中会累积，
+     * 而开票金额要与税务系统逐笔核对，差一分就是账不平。
+     * 字符串切分没有这个问题——它把十进制字面量直接按位拆开，不存在二进制近似。
+     *
+     * 输入通常是 DB 的 decimal 字段（读出来是字符串），因此直接按小数点切分。
+     */
+    public static function toCents(mixed $value): int
+    {
+        if ($value === null || $value === '') {
+            return 0;
+        }
+
+        $string = (string) $value;
+        $negative = str_starts_with($string, '-');
+        $string = ltrim($string, '-+');
+
+        $parts = explode('.', $string, 2);
+        $integer = (int) ($parts[0] === '' ? '0' : $parts[0]);
+
+        // 补足到 3 位：第 3 位用于四舍五入（decimal(12,2) 不会有第 3 位，防御性处理）
+        $fraction = str_pad(substr(($parts[1] ?? '').'000', 0, 3), 3, '0');
+
+        $cents = $integer * 100 + (int) substr($fraction, 0, 2);
+        if ((int) substr($fraction, 2, 1) >= 5) {
+            $cents++;
+        }
+
+        return $negative ? -$cents : $cents;
+    }
+
+    /**
+     * 整数分转金额字符串。
+     */
+    public static function fromCents(int $cents): string
+    {
+        $sign = $cents < 0 ? '-' : '';
+        $abs = abs($cents);
+
+        return $sign.intdiv($abs, 100).'.'.str_pad((string) ($abs % 100), 2, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * 按指定小数位格式化（多币种用：JPY 是 0 位，多数币种 2 位）。
+     */
+    public static function formatWithDecimals(mixed $value, int $decimals): string
+    {
+        $decimals = max(0, min($decimals, 4));
+
+        return number_format((float) ($value ?? 0), $decimals, '.', '');
+    }
 }

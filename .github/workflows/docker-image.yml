@@ -15,7 +15,9 @@
 #   前端构建需要四个公开地址（build args），推荐配在 Variables（明文，非敏感）：
 #   APP_URL / FRONTEND_URL / CLIENT_CONSOLE_URL / ADMIN_URL
 #   （CLIENT_SESSION_COOKIE_DOMAIN 跨子域共享登录态时再配，未配置则传空）
-#   未配 Variables 时回落读取同名 Secrets；两者都没配则前端构建失败，以提示你补全。
+#   未配 Variables 时回落读取同名 Secrets；两者都没配则使用 example.com 占位值——
+#   镜像能构建成功，但**不能直接用于生产**（前端里烧死了占位域名）。
+#   要发布可用镜像，必须在 Variables 或 Secrets 中配置真实的四个地址。
 #   注意：不想用 CI 也可本地构建——deploy/docker/.env 直接提供这些值，
 #   运行 docker compose up -d --build 即可，GitHub 侧无需任何配置。
 # ============================================================================
@@ -181,16 +183,45 @@ jobs:
             type=sha
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
 
+      - name: 校验发布镜像的站点地址
+        # 前端地址在**构建时**被 Vite 烧进产物（import.meta.env.VITE_*），
+        # 不是运行时读取。所以打 tag 发布时若用占位值，
+        # 镜像装上去会指向 example.com，登录/注册点不动。
+        #
+        # 分支推送允许占位（只用于验证镜像能构建），
+        # 正式发布（refs/tags/*）必须配真实地址，否则这里直接失败。
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          APP_URL: ${{ vars.APP_URL || secrets.APP_URL }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL || secrets.FRONTEND_URL }}
+          CLIENT_CONSOLE_URL: ${{ vars.CLIENT_CONSOLE_URL || secrets.CLIENT_CONSOLE_URL }}
+          ADMIN_URL: ${{ vars.ADMIN_URL || secrets.ADMIN_URL }}
+        run: |
+          missing=""
+          for key in APP_URL FRONTEND_URL CLIENT_CONSOLE_URL ADMIN_URL; do
+            if [ -z "${!key}" ]; then missing="$missing $key"; fi
+          done
+
+          if [ -n "$missing" ]; then
+            echo "::error::发布镜像缺少站点地址:$missing"
+            echo "前端地址在构建时烧进产物，占位值会让镜像无法使用。"
+            echo "请在 Settings → Secrets and variables → Actions → Variables 配置这四项，"
+            echo "或在本地用 deploy/docker/.env + docker compose up -d --build 自行构建。"
+            exit 1
+          fi
+
+          echo "站点地址齐全，开始构建发布镜像"
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
           file: deploy/docker/frontends/Dockerfile
           build-args: |
-            APP_URL=${{ vars.APP_URL || secrets.APP_URL }}
-            FRONTEND_URL=${{ vars.FRONTEND_URL || secrets.FRONTEND_URL }}
-            CLIENT_CONSOLE_URL=${{ vars.CLIENT_CONSOLE_URL || secrets.CLIENT_CONSOLE_URL }}
-            ADMIN_URL=${{ vars.ADMIN_URL || secrets.ADMIN_URL }}
+            APP_URL=${{ vars.APP_URL || secrets.APP_URL || 'https://api.example.com' }}
+            FRONTEND_URL=${{ vars.FRONTEND_URL || secrets.FRONTEND_URL || 'https://www.example.com' }}
+            CLIENT_CONSOLE_URL=${{ vars.CLIENT_CONSOLE_URL || secrets.CLIENT_CONSOLE_URL || 'https://www.example.com/console' }}
+            ADMIN_URL=${{ vars.ADMIN_URL || secrets.ADMIN_URL || 'https://admin.example.com' }}
             CLIENT_SESSION_COOKIE_DOMAIN=${{ vars.CLIENT_SESSION_COOKIE_DOMAIN || secrets.CLIENT_SESSION_COOKIE_DOMAIN }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}

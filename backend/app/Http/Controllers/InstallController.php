@@ -16,9 +16,14 @@ use Throwable;
  * 已安装（安装锁或管理员已存在）后所有入口直接 404，防止向导被重放。
  * 安装期间不依赖 session/cookie，接口统一豁免 CSRF（见 bootstrap/app.php）。
  *
- * 部署级访问控制：必须携带与 env INSTALL_TOKEN 匹配的令牌（请求头
- * X-Install-Token 或 URL 参数 token）；未配置令牌或令牌不匹配一律 404，
- * 避免外部请求者抢先安装创建管理员。令牌不进入安装表单、不写入 .env。
+ * 访问控制：**不要求部署令牌**，首次部署直接访问 /install 即可。
+ * 安全性由三件事保证：
+ * 1. 安装锁——装完立刻写 storage/app/install.lock，之后所有入口 404；
+ * 2. 管理员兜底——锁文件被误删时，只要管理员表已有记录也判为已安装；
+ * 3. 限流——index 30/分、requirements/test 10/分、run 4/分。
+ *
+ * 这意味着「谁先访问谁就能装」：与宝塔、Discuz 等国内同类面板一致。
+ * 部署方应在装完后立刻确认 /install 已 404，而不是依赖令牌。
  */
 class InstallController extends Controller
 {
@@ -26,22 +31,19 @@ class InstallController extends Controller
         private readonly InstallService $installer,
     ) {}
 
-    public function index(Request $request)
+    public function index()
     {
-        $this->assertInstallAccess();
-
         abort_if($this->installer->isInstalled(), 404);
 
-        return view('install.index', [
-            // 与 assertInstallAccess() 取值逻辑一致：header 优先，URL 参数兜底。
-            'install_token' => (string) $request->header('X-Install-Token', (string) $request->query('token', '')),
-        ]);
+        // 必须先于 view()：全新部署时视图缓存目录还不存在，
+        // 直接渲染会抛「Please provide a valid cache path」。
+        $this->installer->ensureRuntimeDirectories();
+
+        return view('install.index');
     }
 
-    public function requirements(Request $request): JsonResponse
+    public function requirements(): JsonResponse
     {
-        $this->assertInstallAccess();
-
         abort_if($this->installer->isInstalled(), 404);
 
         return response()->json([
@@ -55,8 +57,6 @@ class InstallController extends Controller
 
     public function test(Request $request): JsonResponse
     {
-        $this->assertInstallAccess();
-
         abort_if($this->installer->isInstalled(), 404);
 
         $database = $this->installer->testDatabase([
@@ -90,8 +90,6 @@ class InstallController extends Controller
 
     public function run(Request $request): JsonResponse
     {
-        $this->assertInstallAccess();
-
         abort_if($this->installer->isInstalled(), 404);
 
         try {
@@ -140,20 +138,5 @@ class InstallController extends Controller
             'message' => $message,
             'data' => ['logs' => $logs],
         ], 422);
-    }
-
-    /**
-     * 部署级访问控制：校验安装令牌（header X-Install-Token 或 URL 参数 token）。
-     * 未配置 INSTALL_TOKEN 或令牌不匹配一律 404，避免暴露安装入口存在性，
-     * 防止外部请求者抢先安装创建管理员。
-     */
-    private function assertInstallAccess(): void
-    {
-        $expectedToken = trim((string) config('install.token'));
-        $providedToken = trim((string) request()->header('X-Install-Token', (string) request()->query('token', '')));
-
-        if ($expectedToken === '' || ! hash_equals($expectedToken, $providedToken)) {
-            abort(404);
-        }
     }
 }
