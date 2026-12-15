@@ -12,6 +12,7 @@ use App\Services\Integrations\Plugins\PluginBindingResolver;
 use App\Services\Integrations\Plugins\ServiceUpstreamBindingWriter;
 use App\Services\System\OperationLogService;
 use App\Services\Upstream\Contracts\ProvidesReinstallTimeout;
+use App\Services\User\TeamScopeService;
 use App\Support\SensitiveDataSanitizer;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -83,7 +84,7 @@ class ServicePowerService
         // 子账户写操作闸门：findUserService 只判可见性（成员能看到主账号实例），
         // 但开关机/重启属于「操作资源」，只有 operator 及以上角色可执行。
         // 不加这一道，viewer 也能把主账号的机器关掉。
-        app(\App\Services\User\TeamScopeService::class)->assertCanOperate(
+        app(TeamScopeService::class)->assertCanOperate(
             $user,
             (int) $service->user_id,
             'service.operate'

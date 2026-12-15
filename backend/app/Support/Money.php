@@ -134,6 +134,50 @@ final class Money
     {
         $decimals = max(0, min($decimals, 4));
 
-        return number_format((float) ($value ?? 0), $decimals, '.', '');
+        // 走字符串切分而不是 (float) + number_format：
+        // 后者在 1234567890123.45 这类大额上会因双精度只有 15-17 位有效数字
+        // 而丢位（末位变 44 或 46），金额接口因此失去精确保证。
+        $string = trim((string) ($value ?? ''));
+        if ($string === '') {
+            $string = '0';
+        }
+
+        $negative = str_starts_with($string, '-');
+        $string = ltrim($string, '-+');
+
+        // 非法输入（含字母等）回退到 float 路径，保证不抛异常
+        if (preg_match('/^\d*(\.\d*)?$/', $string) !== 1) {
+            return number_format((float) ($value ?? 0), $decimals, '.', '');
+        }
+
+        $parts = explode('.', $string, 2);
+        $integer = ltrim($parts[0], '0');
+        $integer = $integer === '' ? '0' : $integer;
+        $fraction = $parts[1] ?? '';
+
+        if ($decimals === 0) {
+            // 0 位小数按四舍五入取整：末位 >= 5 进一
+            $roundUp = isset($fraction[0]) && (int) $fraction[0] >= 5;
+            $result = $roundUp ? (string) ((int) $integer + 1) : $integer;
+
+            return ($negative && $result !== '0' ? '-' : '').$result;
+        }
+
+        // 补足到 decimals+1 位：多出的一位用于四舍五入
+        $padded = str_pad($fraction, $decimals + 1, '0');
+        $kept = substr($padded, 0, $decimals);
+        $roundUp = (int) $padded[$decimals] >= 5;
+
+        if ($roundUp) {
+            // 用整数运算进位，避免再引入浮点
+            $combined = (int) ($integer.$kept) + 1;
+            $combinedStr = str_pad((string) $combined, strlen($integer) + $decimals, '0', STR_PAD_LEFT);
+            $integer = substr($combinedStr, 0, -$decimals);
+            $kept = substr($combinedStr, -$decimals);
+        }
+
+        $result = $integer.'.'.$kept;
+
+        return ($negative && $integer !== '0' ? '-' : '').$result;
     }
 }

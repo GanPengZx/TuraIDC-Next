@@ -41,6 +41,8 @@ class Setting extends Model
         'webhook_feishu',
         'secret_dingtalk',
         'secret_feishu',
+        // 汇率接口密钥（group=currency）：第三方行情服务的 access_key
+        'api_key',
     ];
 
     /**

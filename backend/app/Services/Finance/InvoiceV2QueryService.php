@@ -8,6 +8,8 @@ use App\Constants\InvoiceStatus;
 use App\Constants\InvoiceType;
 use App\Models\Invoice;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\User\TeamScopeService;
 use App\Support\SqlLike;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -78,13 +80,13 @@ class InvoiceV2QueryService
      */
     private function visibleUserIdsFor(int $userId): array
     {
-        $user = \App\Models\User::query()->find($userId);
+        $user = User::query()->find($userId);
 
-        if (! $user instanceof \App\Models\User) {
+        if (! $user instanceof User) {
             return [$userId];
         }
 
-        return app(\App\Services\User\TeamScopeService::class)->visibleUserIds($user);
+        return app(TeamScopeService::class)->visibleUserIds($user);
     }
 
     /**

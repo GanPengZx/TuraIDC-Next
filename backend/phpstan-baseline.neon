@@ -1471,12 +1471,6 @@ parameters:
 			path: app/Http/Resources/Site/V2/SiteProductGroupResource.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Http/Resources/Ticket/V2/TicketListItemResource.php
-
-		-
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -2027,18 +2021,6 @@ parameters:
 			identifier: method.nonObject
 			count: 1
 			path: app/Services/Admin/V2/AdminReferralWithdrawalActionV2Service.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Admin/V2/AdminTicketActionV2Service.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$username\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Services/Admin/V2/AdminTicketActionV2Service.php
 
 		-
 			message: '#^Access to an undefined property App\\Models\\AdminUser\|App\\Models\\User\:\:\$name\.$#'
@@ -3669,12 +3651,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Services/Finance/ClientInvoicePaymentWorkflowService.php
-
-		-
-			message: '#^Cannot call method format\(\) on string\.$#'
-			identifier: method.nonObject
 			count: 1
 			path: app/Services/Finance/ClientInvoicePaymentWorkflowService.php
 
@@ -7693,21 +7669,9 @@ parameters:
 			path: app/Services/Ticket/TicketDeliveryService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$display_name\.$#'
-			identifier: property.notFound
-			count: 9
-			path: app/Services/Ticket/TicketService.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$email\.$#'
-			identifier: property.notFound
-			count: 8
-			path: app/Services/Ticket/TicketService.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
-			count: 7
+			count: 1
 			path: app/Services/Ticket/TicketService.php
 
 		-
@@ -7717,21 +7681,9 @@ parameters:
 			path: app/Services/Ticket/TicketService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$nickname\.$#'
-			identifier: property.notFound
-			count: 6
-			path: app/Services/Ticket/TicketService.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
 			identifier: property.notFound
 			count: 1
-			path: app/Services/Ticket/TicketService.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$username\.$#'
-			identifier: property.notFound
-			count: 4
 			path: app/Services/Ticket/TicketService.php
 
 		-
@@ -7749,7 +7701,7 @@ parameters:
 		-
 			message: '#^Cannot call method format\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 4
+			count: 8
 			path: app/Services/Ticket/TicketService.php
 
 		-
@@ -8513,7 +8465,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Services/ZjmfUpstream/HostService.php
-
 
 		-
 			message: '#^Parameter \#1 \$order of method App\\Services\\ZjmfUpstream\\HostService\:\:resolvePaymentGateway\(\) expects App\\Models\\Order\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'

@@ -5,18 +5,18 @@ use App\Http\Controllers\Admin\V2\AgentGroupController;
 use App\Http\Controllers\Admin\V2\AgentGroupDiscountController;
 use App\Http\Controllers\Admin\V2\AlertController;
 use App\Http\Controllers\Admin\V2\AuthController;
+use App\Http\Controllers\Admin\V2\BroadcastController;
 use App\Http\Controllers\Admin\V2\ContentArticleController;
 use App\Http\Controllers\Admin\V2\ContentCategoryController;
+use App\Http\Controllers\Admin\V2\ContractController;
 use App\Http\Controllers\Admin\V2\CouponCampaignController;
 use App\Http\Controllers\Admin\V2\CouponController;
 use App\Http\Controllers\Admin\V2\CouponProductGroupController;
 use App\Http\Controllers\Admin\V2\CpuModelCatalogController;
-use App\Http\Controllers\Admin\V2\CustomerGroupController;
-use App\Http\Controllers\Admin\V2\CustomerGroupDiscountController;
-use App\Http\Controllers\Admin\V2\BroadcastController;
-use App\Http\Controllers\Admin\V2\ContractController;
 use App\Http\Controllers\Admin\V2\CreditController;
 use App\Http\Controllers\Admin\V2\CustomerCareController;
+use App\Http\Controllers\Admin\V2\CustomerGroupController;
+use App\Http\Controllers\Admin\V2\CustomerGroupDiscountController;
 use App\Http\Controllers\Admin\V2\DashboardController;
 use App\Http\Controllers\Admin\V2\DatabaseStatusController;
 use App\Http\Controllers\Admin\V2\EnterpriseVerificationController;
@@ -629,6 +629,13 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
         Route::put('/customer-care/config', [CustomerCareController::class, 'save']);
         // 手动跑一轮：配置后立刻验证效果，不用等次日
         Route::post('/customer-care/run', [CustomerCareController::class, 'run'])->middleware('throttle:3,1,admin-customer-care');
+
+        // 币种与汇率：改本位币会影响全站定价口径，与系统设置同级授权
+        Route::get('/currencies', [CurrencyController::class, 'index']);
+        Route::put('/currencies/config', [CurrencyController::class, 'saveConfig']);
+        Route::post('/currencies', [CurrencyController::class, 'saveCurrency']);
+        Route::post('/currencies/rates', [CurrencyController::class, 'setRate']);
+        Route::post('/currencies/sync', [CurrencyController::class, 'syncRates'])->middleware('throttle:5,1,admin-currency-sync');
     });
 
     Route::middleware(['permission:'.AdminPermissions::OPEN_API_MANAGE])->group(function (): void {

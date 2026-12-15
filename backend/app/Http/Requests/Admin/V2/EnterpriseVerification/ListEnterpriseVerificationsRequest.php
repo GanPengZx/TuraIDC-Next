@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin\V2\EnterpriseVerification;
 
-use App\Models\EnterpriseVerification;
 use App\Http\Requests\Admin\V2\Common\AdminFormRequest;
+use App\Models\EnterpriseVerification;
 use Illuminate\Validation\Rule;
 
 class ListEnterpriseVerificationsRequest extends AdminFormRequest

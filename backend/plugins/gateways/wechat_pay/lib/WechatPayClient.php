@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TuraIDC\Plugins\Gateways\WechatPay\Lib;
 
 use App\Exceptions\BusinessException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 

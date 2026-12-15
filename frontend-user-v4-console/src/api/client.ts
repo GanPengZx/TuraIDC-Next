@@ -492,10 +492,6 @@ const clientApi = {
   removeTeamMember: (id: number | string) =>
     request.delete<ApiEnvelope<null>, ApiEnvelope<null>>(`/v2/client/team/members/${id}`),
 
-  // 工单满意度评价：关闭后可评一次
-  ticketPendingRatings: () => getEnvelope<{ pending?: number }>('/v2/client/tickets/pending-ratings'),
-  rateTicket: (id: number | string, data: Record<string, unknown>) =>
-    postEnvelope<{ rating?: number; rated_at?: string }>(`/v2/client/tickets/${id}/rating`, data),
   createTaxInvoiceTitle: (data: Record<string, unknown>) =>
     postEnvelope<{ id?: number }>('/v2/client/tax-invoices/titles', data),
   updateTaxInvoiceTitle: (id: number | string, data: Record<string, unknown>) =>

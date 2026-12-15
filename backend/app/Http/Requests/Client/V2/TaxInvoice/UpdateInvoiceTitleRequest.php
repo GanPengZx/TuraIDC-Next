@@ -6,6 +6,7 @@ namespace App\Http\Requests\Client\V2\TaxInvoice;
 
 use App\Http\Requests\Client\V2\Common\ClientFormRequest;
 use App\Models\InvoiceTitle;
+use Illuminate\Validation\Validator;
 
 class UpdateInvoiceTitleRequest extends ClientFormRequest
 {
@@ -61,9 +62,9 @@ class UpdateInvoiceTitleRequest extends ClientFormRequest
      * 单靠字段规则做不到：用户可能把类型从个人改成企业但不传税号，
      * 此时 tax_no 规则是 sometimes，不会触发必填校验。
      */
-    public function withValidator(\Illuminate\Validation\Validator $validator): void
+    public function withValidator(Validator $validator): void
     {
-        $validator->after(function (\Illuminate\Validation\Validator $validator): void {
+        $validator->after(function (Validator $validator): void {
             $type = (string) $this->input('title_type', '');
             if ($type !== InvoiceTitle::TYPE_COMPANY) {
                 return;
