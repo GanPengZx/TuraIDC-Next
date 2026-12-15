@@ -32,6 +32,10 @@ class InstallController extends Controller
 
         abort_if($this->installer->isInstalled(), 404);
 
+        // 必须先于 view()：全新部署时视图缓存目录还不存在，
+        // 直接渲染会抛「Please provide a valid cache path」。
+        $this->installer->ensureRuntimeDirectories();
+
         return view('install.index', [
             // 与 assertInstallAccess() 取值逻辑一致：header 优先，URL 参数兜底。
             'install_token' => (string) $request->header('X-Install-Token', (string) $request->query('token', '')),
