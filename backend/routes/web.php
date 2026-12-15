@@ -21,7 +21,7 @@ Route::get('/', function () {
 // 都要用到 encrypter：没有 APP_KEY 时解析即抛 MissingAppKeyException，向导页必然 500。
 // 尤其 ValidateCsrfToken——即便已在 bootstrap/app.php 按路径豁免了校验，
 // 它的构造函数仍要注入 Encrypter，光是实例化就会炸。
-// 向导本身不依赖 session（令牌走 X-Install-Token 头），故显式剥离这四个中间件。
+// 向导本身不依赖 session（无状态 JSON 接口），故显式剥离这四个中间件。
 Route::withoutMiddleware([
     EncryptCookies::class,
     StartSession::class,
