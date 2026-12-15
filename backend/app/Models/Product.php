@@ -451,14 +451,17 @@ class Product extends Model
      */
     public function trialMaxPerUser(): int
     {
-        $max = $this->trial_max_per_user;
+        // casts 把 trial_max_per_user 声明为 integer，但迁移之前的老站点该列不存在
+        // 或为 NULL（迁移给了 default(1)，历史行仍是 NULL）。这里先取原始值判空，
+        // 不能用 `=== null` 直接比——casts 之后拿到的已是 int，比较恒假。
+        $raw = $this->getRawOriginal('trial_max_per_user');
 
-        // 旧数据只有 trial_once_per_user（1/0）：未填新列时按它换算
-        if ($max === null) {
+        if ($raw === null || $raw === '') {
+            // 旧数据只有 trial_once_per_user（1/0）：未填新列时按它换算
             return (int) ($this->trial_once_per_user ?? 1) === 1 ? 1 : -1;
         }
 
-        return (int) $max;
+        return (int) $raw;
     }
 
     /**
