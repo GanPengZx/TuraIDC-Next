@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\V2\AdminOrderController;
 use App\Http\Controllers\Admin\V2\AgentGroupController;
 use App\Http\Controllers\Admin\V2\AgentGroupDiscountController;
+use App\Http\Controllers\Admin\V2\AlertController;
 use App\Http\Controllers\Admin\V2\AuthController;
 use App\Http\Controllers\Admin\V2\ContentArticleController;
 use App\Http\Controllers\Admin\V2\ContentCategoryController;
@@ -12,9 +13,13 @@ use App\Http\Controllers\Admin\V2\CouponProductGroupController;
 use App\Http\Controllers\Admin\V2\CpuModelCatalogController;
 use App\Http\Controllers\Admin\V2\CustomerGroupController;
 use App\Http\Controllers\Admin\V2\CustomerGroupDiscountController;
+use App\Http\Controllers\Admin\V2\ContractController;
+use App\Http\Controllers\Admin\V2\CreditController;
 use App\Http\Controllers\Admin\V2\DashboardController;
 use App\Http\Controllers\Admin\V2\DatabaseStatusController;
+use App\Http\Controllers\Admin\V2\ExportController;
 use App\Http\Controllers\Admin\V2\FinanceLedgerController;
+use App\Http\Controllers\Admin\V2\EnterpriseVerificationController;
 use App\Http\Controllers\Admin\V2\FinanceMenuController;
 use App\Http\Controllers\Admin\V2\HomeHeroController;
 use App\Http\Controllers\Admin\V2\InstanceSpecCatalogController;
@@ -46,6 +51,7 @@ use App\Http\Controllers\Admin\V2\ServiceController;
 use App\Http\Controllers\Admin\V2\SettingController;
 use App\Http\Controllers\Admin\V2\StaffController;
 use App\Http\Controllers\Admin\V2\SupplierController;
+use App\Http\Controllers\Admin\V2\TaxInvoiceController;
 use App\Http\Controllers\Admin\V2\TicketController;
 use App\Http\Controllers\Admin\V2\TicketDeliveryController;
 use App\Http\Controllers\Admin\V2\TicketPreReplyController;
@@ -86,6 +92,7 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
 
     Route::middleware(['permission:'.AdminPermissions::ORDER_LIST])->group(function (): void {
         Route::get('/orders', [OrderController::class, 'index']);
+        Route::get('/exports/orders', [ExportController::class, 'orders'])->middleware('throttle:5,1,admin-export');
     });
 
     Route::middleware(['permission:'.AdminPermissions::ORDER_DETAIL])->group(function (): void {
@@ -100,6 +107,9 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
 
     Route::middleware(['permission:'.AdminPermissions::INVOICE_LIST])->group(function (): void {
         Route::get('/invoices', [InvoiceController::class, 'index']);
+        // 导出沿用列表权限：能看到列表就能导出，否则「能看不能导」很割裂。
+        // 加节流防止有人反复点导出把数据库拖垮。
+        Route::get('/exports/invoices', [ExportController::class, 'invoices'])->middleware('throttle:5,1,admin-export');
         Route::get('/finance/ledger', [FinanceLedgerController::class, 'index']);
         Route::get('/finance/ledger/summary', [FinanceLedgerController::class, 'summary']);
         Route::get('/finance/recharges', [FinanceMenuController::class, 'recharges']);
@@ -121,6 +131,16 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
         Route::post('/invoices/{invoice}/cancellations', [InvoiceController::class, 'cancel']);
         Route::post('/users/{user}/invoices/{invoice}/refunds', [UserController::class, 'refundInvoice']);
 
+        // 开票管理（税务发票）：开具直接产生税务票据，比账单查看敏感，
+        // 因此挂在 invoice.manage 而不是 invoice.list。
+        Route::get('/tax-invoices/applications', [TaxInvoiceController::class, 'applications']);
+        Route::get('/tax-invoices/applications/{application}', [TaxInvoiceController::class, 'show'])->whereNumber('application');
+        Route::post('/tax-invoices/applications/{application}/approve', [TaxInvoiceController::class, 'approve'])->whereNumber('application');
+        Route::post('/tax-invoices/applications/{application}/reject', [TaxInvoiceController::class, 'reject'])->whereNumber('application');
+        Route::post('/tax-invoices/applications/{application}/issue', [TaxInvoiceController::class, 'issue'])->whereNumber('application');
+        Route::post('/tax-invoices/applications/{application}/ship', [TaxInvoiceController::class, 'ship'])->whereNumber('application');
+        Route::post('/tax-invoices/{taxInvoice}/void', [TaxInvoiceController::class, 'voidTaxInvoice'])->whereNumber('taxInvoice');
+
         // 导入结算单会写对账批次；标记已处理等于确认差异结论，都要 manage
         Route::post('/finance/reconciliations', [PaymentReconciliationController::class, 'import'])
             ->middleware('throttle:10,1,admin-payment-reconcile-import');
@@ -140,6 +160,7 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
 
     Route::middleware(['permission:'.AdminPermissions::USER_LIST])->group(function (): void {
         Route::get('/users', [UserController::class, 'index']);
+        Route::get('/exports/users', [ExportController::class, 'users'])->middleware('throttle:5,1,admin-export');
     });
 
     Route::middleware(['permission:'.AdminPermissions::USER_DETAIL])->group(function (): void {
@@ -179,11 +200,28 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
         Route::post('/services/custom-hostnames/batch', [ServiceController::class, 'batchUpdateCustomHostnames']);
     });
 
+    Route::middleware(['permission:'.AdminPermissions::ORDER_MANAGE])->group(function (): void {
+        // 合同管理：合同与订单同属交易文件，能管订单的人管理合同是合理授权范围
+        Route::get('/contracts/templates', [ContractController::class, 'templates']);
+        Route::get('/contracts/placeholders', [ContractController::class, 'placeholders']);
+        Route::post('/contracts/templates', [ContractController::class, 'saveTemplate']);
+        Route::delete('/contracts/templates/{template}', [ContractController::class, 'destroyTemplate'])->whereNumber('template');
+        Route::get('/contracts', [ContractController::class, 'index']);
+        Route::get('/contracts/{contract}', [ContractController::class, 'show'])->whereNumber('contract');
+        Route::post('/users/{user}/contracts', [ContractController::class, 'store'])->whereNumber('user');
+        Route::post('/contracts/{contract}/transitions', [ContractController::class, 'transition'])->whereNumber('contract');
+    });
+
     Route::middleware(['permission:'.AdminPermissions::USER_MANAGE])->group(function (): void {
         Route::post('/users', [UserController::class, 'store']);
         Route::put('/users/{user}', [UserController::class, 'update']);
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus']);
+
+        // 信用额度（企业账期）：授信是风控决策，与用户管理同级
+        Route::get('/users/{user}/credit', [CreditController::class, 'status']);
+        Route::get('/users/{user}/credit/records', [CreditController::class, 'records']);
+        Route::post('/users/{user}/credit/adjustments', [CreditController::class, 'adjust']);
         Route::post('/users/{user}/services', [UserServiceController::class, 'store']);
         Route::post('/users/{user}/services/refresh-statuses', [UserServiceController::class, 'refreshStatuses']);
         Route::put('/users/{user}/services/{service}/meta', [UserServiceController::class, 'updateMeta']);
@@ -243,6 +281,13 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
     Route::middleware(['permission:'.AdminPermissions::VERIFICATION_UNBIND])->group(function (): void {
         Route::post('/verifications/{user}/unbindings', [VerificationController::class, 'unbind']);
         Route::put('/verifications/{user}', [VerificationController::class, 'update']);
+
+        // 企业实名审核：通过会置用户为已认证（影响下单/充值/开票），
+        // 与个人实名解绑同属高权限操作，挂 verification.unbind。
+        Route::get('/enterprise-verifications', [EnterpriseVerificationController::class, 'index']);
+        Route::get('/enterprise-verifications/{enterpriseVerification}', [EnterpriseVerificationController::class, 'show'])->whereNumber('enterpriseVerification');
+        Route::post('/enterprise-verifications/{enterpriseVerification}/approve', [EnterpriseVerificationController::class, 'approve'])->whereNumber('enterpriseVerification');
+        Route::post('/enterprise-verifications/{enterpriseVerification}/reject', [EnterpriseVerificationController::class, 'reject'])->whereNumber('enterpriseVerification');
     });
 
     Route::middleware(['permission:'.AdminPermissions::TICKET_LIST])->group(function (): void {
@@ -543,6 +588,11 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
     Route::middleware(['permission:'.AdminPermissions::SETTINGS_VIEW])->group(function (): void {
         Route::get('/notification-templates', [SettingController::class, 'notificationTemplates']);
         Route::get('/settings', [SettingController::class, 'index']);
+
+        // 运维告警：配置读取与发送台账同 settings.view——告警配置属系统设置，
+        // 不新增权限码可避免上线后已有角色默认无权进入设置页。
+        Route::get('/alert/config', [AlertController::class, 'config']);
+        Route::get('/alert/logs', [AlertController::class, 'logs']);
     });
 
     Route::middleware(['permission:'.AdminPermissions::OPEN_API_VIEW])->group(function (): void {
@@ -557,6 +607,11 @@ Route::middleware(['auth:sanctum', 'ensure.admin'])->group(function (): void {
     Route::middleware(['permission:'.AdminPermissions::SETTINGS_MANAGE])->group(function (): void {
         Route::post('/notification-templates/test-send', [SettingController::class, 'testNotificationTemplate']);
         Route::post('/settings', [SettingController::class, 'update']);
+
+        // 告警配置写操作：测试发送会真实推到运维群，加节流防止误点刷屏。
+        Route::put('/alert/config', [AlertController::class, 'save']);
+        Route::post('/alert/test', [AlertController::class, 'test'])->middleware('throttle:10,1');
+        Route::post('/alert/patrol', [AlertController::class, 'runPatrol'])->middleware('throttle:5,1');
     });
 
     Route::middleware(['permission:'.AdminPermissions::OPEN_API_MANAGE])->group(function (): void {
