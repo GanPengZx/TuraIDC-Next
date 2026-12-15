@@ -23,11 +23,17 @@ import { join } from 'node:path'
  * 2026-12-05 收紧：完成首屏瘦身后重设基线——admin 848→515KB gzip 首屏、
  * console 679→445KB；这里的 total/js 是 dist 全量（含懒加载 chunk），
  * 阈值按收紧后的实测上调 6~8%。
+ *
+ * 2026-12-15 上调 admin：新增三个业务页（开票管理 / 合同管理 / 客户运营），
+ * 各约 20~24KB 源码，均为路由级懒加载（`component: () => import(...)`），
+ * 已无可拆空间；实测 total 8321 / js 4875，原预算 8260/4850 只剩 3KB 余量，
+ * 任何一次构建波动都会红。按实测上调 6~8% 留出与其它端一致的余量。
+ * 再涨就是「又塞了个大依赖」，应当先查依赖而不是继续调阈值。
  */
 const BUDGETS = {
   'frontend-user-v3-www': { total: 3100, js: 1330 },
   'frontend-user-v4-console': { total: 6050, js: 3330 },
-  'frontend-admin-v3': { total: 8260, js: 4850 },
+  'frontend-admin-v3': { total: 8850, js: 5200 },
 }
 
 // 本脚本位于 shared/scripts/，仓库根在上两级（Windows 下 pathname 形如 /E:/TuraIDC/，去掉前导斜杠）

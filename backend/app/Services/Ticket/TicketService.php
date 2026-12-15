@@ -13,11 +13,13 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\Ticket;
 use App\Models\TicketReply;
+use App\Models\User;
 use App\Services\ClientServiceConsole\ServiceTransformService;
 use App\Services\Integrations\Plugins\PluginBindingResolver;
 use App\Services\Notification\UserNotificationService;
 use App\Services\System\NotificationService;
 use App\Services\System\UploadedAssetReferenceService;
+use App\Services\User\TeamScopeService;
 use App\Support\AdminPermissions;
 use App\Support\AdminPrivacy;
 use App\Support\PublicUrl;
@@ -1278,13 +1280,13 @@ class TicketService
      */
     private function visibleUserIdsFor(int $userId): array
     {
-        $user = \App\Models\User::query()->find($userId);
+        $user = User::query()->find($userId);
 
-        if (! $user instanceof \App\Models\User) {
+        if (! $user instanceof User) {
             return [$userId];
         }
 
-        return app(\App\Services\User\TeamScopeService::class)->visibleUserIds($user);
+        return app(TeamScopeService::class)->visibleUserIds($user);
     }
 
     private function countReplies(Ticket $ticket): int

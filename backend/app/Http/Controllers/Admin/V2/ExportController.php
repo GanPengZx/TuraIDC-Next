@@ -9,7 +9,9 @@ use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\System\CsvExporter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -135,7 +137,7 @@ class ExportController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<Invoice>  $query
+     * @param  Builder<Invoice>  $query
      */
     private function applyInvoiceFilters($query, Request $request): void
     {
@@ -151,12 +153,12 @@ class ExportController extends Controller
 
         $startDate = trim((string) $request->query('start_date', ''));
         if ($startDate !== '') {
-            $query->where('created_at', '>=', \Illuminate\Support\Carbon::parse($startDate)->startOfDay());
+            $query->where('created_at', '>=', Carbon::parse($startDate)->startOfDay());
         }
 
         $endDate = trim((string) $request->query('end_date', ''));
         if ($endDate !== '') {
-            $query->where('created_at', '<=', \Illuminate\Support\Carbon::parse($endDate)->endOfDay());
+            $query->where('created_at', '<=', Carbon::parse($endDate)->endOfDay());
         }
     }
 }

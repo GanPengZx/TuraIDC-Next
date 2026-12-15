@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\V2\EnterpriseVerification\ListEnterpriseVerificationsRequest;
 use App\Http\Requests\Admin\V2\EnterpriseVerification\RejectEnterpriseVerificationRequest;
 use App\Models\EnterpriseVerification;
+use App\Models\User;
 use App\Services\Auth\EnterpriseVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -68,10 +69,10 @@ class EnterpriseVerificationController extends Controller
                 'reviewed_at' => optional($record->reviewed_at)->format('Y-m-d H:i:s'),
                 'verified_at' => optional($record->verified_at)->format('Y-m-d H:i:s'),
                 'user' => [
-                    'id' => $owner instanceof \App\Models\User ? (int) $owner->id : 0,
-                    'email' => $owner instanceof \App\Models\User ? (string) $owner->email : '',
-                    'nickname' => $owner instanceof \App\Models\User ? (string) $owner->nickname : '',
-                    'phone' => $owner instanceof \App\Models\User ? (string) $owner->phone : '',
+                    'id' => $owner instanceof User ? (int) $owner->id : 0,
+                    'email' => $owner instanceof User ? (string) $owner->email : '',
+                    'nickname' => $owner instanceof User ? (string) $owner->nickname : '',
+                    'phone' => $owner instanceof User ? (string) $owner->phone : '',
                 ],
             ],
         ]);

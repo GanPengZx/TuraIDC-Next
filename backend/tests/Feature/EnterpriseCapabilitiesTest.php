@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\CreditRecord;
+use App\Constants\InvoiceStatus;
+use App\Exceptions\BusinessException;
 use App\Models\EnterpriseVerification;
 use App\Models\Invoice;
 use App\Models\TeamMember;
@@ -14,8 +15,6 @@ use App\Services\Auth\EnterpriseVerificationService;
 use App\Services\Finance\CreditService;
 use App\Services\User\TeamMemberService;
 use App\Services\User\TeamScopeService;
-use App\Exceptions\BusinessException;
-use App\Constants\InvoiceStatus;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 

@@ -20,6 +20,7 @@ use App\Services\System\OperationLogService;
 use App\Services\Upstream\Contracts\ProvidesConsoleRuntime;
 use App\Services\Upstream\ProviderResolver;
 use App\Services\Upstream\Support\WebSessionCookieParser;
+use App\Services\User\TeamScopeService;
 use App\Support\SensitiveDataSanitizer;
 use App\Support\ServiceHostname;
 use App\Support\SqlLike;
@@ -859,7 +860,7 @@ class ServiceDetailService
     {
         $service = Service::query()
             ->with($relations)
-            ->whereIn('user_id', app(\App\Services\User\TeamScopeService::class)->visibleUserIds($user))
+            ->whereIn('user_id', app(TeamScopeService::class)->visibleUserIds($user))
             ->find($serviceId);
 
         throw_if(! $service, new BusinessException('服务不存在', 40400, 404));

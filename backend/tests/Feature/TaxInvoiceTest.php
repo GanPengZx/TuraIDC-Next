@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Constants\InvoiceApplicationStatus;
 use App\Constants\InvoiceKind;
 use App\Constants\InvoiceStatus;
+use App\Exceptions\BusinessException;
 use App\Models\AdminUser;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
@@ -126,7 +127,7 @@ class TaxInvoiceTest extends TestCase
         ]);
 
         // 第二次提交同一账单必须被拒：发票开出去只能红冲，不能重开
-        $this->expectException(\App\Exceptions\BusinessException::class);
+        $this->expectException(BusinessException::class);
         $this->expectExceptionMessageMatches('/已提交开票申请/');
 
         $service->apply($user, [
@@ -177,7 +178,7 @@ class TaxInvoiceTest extends TestCase
         $invoice = $this->createInvoice($owner, 100.00, InvoiceStatus::PAID, 'new');
 
         // 越权：用自己的抬头去开别人的账单，必须被拒
-        $this->expectException(\App\Exceptions\BusinessException::class);
+        $this->expectException(BusinessException::class);
         $this->expectExceptionMessageMatches('/不存在或不属于当前账号/');
 
         app(TaxInvoiceService::class)->apply($attacker, [
@@ -194,7 +195,7 @@ class TaxInvoiceTest extends TestCase
         $ownerTitle = $this->createTitle($owner);
         $invoice = $this->createInvoice($attacker, 100.00, InvoiceStatus::PAID, 'new');
 
-        $this->expectException(\App\Exceptions\BusinessException::class);
+        $this->expectException(BusinessException::class);
         $this->expectExceptionMessageMatches('/发票抬头不存在/');
 
         app(TaxInvoiceService::class)->apply($attacker, [
@@ -216,7 +217,7 @@ class TaxInvoiceTest extends TestCase
         ]);
         $invoice = $this->createInvoice($user, 100.00, InvoiceStatus::PAID, 'new');
 
-        $this->expectException(\App\Exceptions\BusinessException::class);
+        $this->expectException(BusinessException::class);
         $this->expectExceptionMessageMatches('/抬头信息不完整/');
 
         app(TaxInvoiceService::class)->apply($user, [
@@ -239,7 +240,7 @@ class TaxInvoiceTest extends TestCase
         ]);
 
         // 未审核直接开具必须被拒（状态机不允许 pending → issued）
-        $this->expectException(\App\Exceptions\BusinessException::class);
+        $this->expectException(BusinessException::class);
         $this->expectExceptionMessageMatches('/不允许开具/');
 
         app(AdminTaxInvoiceService::class)->issue(
@@ -308,7 +309,7 @@ class TaxInvoiceTest extends TestCase
         ]);
         $adminService->approve((int) $secondApp->id, (int) $admin->id);
 
-        $this->expectException(\App\Exceptions\BusinessException::class);
+        $this->expectException(BusinessException::class);
         $this->expectExceptionMessageMatches('/发票号码已存在/');
 
         $adminService->issue((int) $secondApp->id, (int) $admin->id, ['tax_invoice_no' => $taxNo]);
@@ -365,7 +366,7 @@ class TaxInvoiceTest extends TestCase
         // 已审核后不允许用户取消：只能走作废或客服处理
         $adminService->approve((int) $application->id, (int) $admin->id);
 
-        $this->expectException(\App\Exceptions\BusinessException::class);
+        $this->expectException(BusinessException::class);
         $this->expectExceptionMessageMatches('/不允许取消/');
 
         $service->cancel($user, (int) $application->id);

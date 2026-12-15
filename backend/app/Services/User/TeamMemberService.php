@@ -7,7 +7,6 @@ namespace App\Services\User;
 use App\Exceptions\BusinessException;
 use App\Models\TeamMember;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 

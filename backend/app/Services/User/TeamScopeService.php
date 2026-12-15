@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\User;
 
+use App\Exceptions\BusinessException;
 use App\Models\TeamMember;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -127,11 +128,11 @@ class TeamScopeService
             ->first();
 
         if (! $membership instanceof TeamMember) {
-            throw new \App\Exceptions\BusinessException('无权访问该资源');
+            throw new BusinessException('无权访问该资源');
         }
 
         if (! $membership->can($action)) {
-            throw new \App\Exceptions\BusinessException('当前角色无权执行该操作');
+            throw new BusinessException('当前角色无权执行该操作');
         }
     }
 

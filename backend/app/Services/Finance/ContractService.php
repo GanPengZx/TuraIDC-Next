@@ -7,6 +7,7 @@ namespace App\Services\Finance;
 use App\Exceptions\BusinessException;
 use App\Models\Contract;
 use App\Models\ContractTemplate;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -69,7 +70,7 @@ class ContractService
             '{{date}}' => now()->format('Y年m月d日'),
             '{{contract_no}}' => (string) ($extra['contract_no'] ?? ''),
             '{{amount}}' => (string) ($extra['amount'] ?? '0.00'),
-            '{{site_name}}' => (string) \App\Models\Setting::getValue('basic', 'site_name', config('app.name')),
+            '{{site_name}}' => (string) Setting::getValue('basic', 'site_name', config('app.name')),
         ], $extra);
 
         return strtr($template, $replacements);

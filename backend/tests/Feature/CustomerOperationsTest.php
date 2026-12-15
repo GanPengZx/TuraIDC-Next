@@ -8,6 +8,7 @@ use App\Exceptions\BusinessException;
 use App\Models\BroadcastBatch;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Automation\CustomerCareService;
 use App\Services\Notification\BroadcastService;
 use App\Services\Ticket\TicketSatisfactionService;
 use Illuminate\Support\Facades\DB;
@@ -29,15 +30,23 @@ class CustomerOperationsTest extends TestCase
     /** @var list<int> */
     private array $createdTicketIds = [];
 
+    /** @var list<int> */
+    private array $createdBatchIds = [];
+
     protected function tearDown(): void
     {
         if ($this->createdTicketIds !== []) {
             DB::table('tickets')->whereIn('id', $this->createdTicketIds)->delete();
         }
 
+        // 只删本用例创建的批次。早先按 created_by=1 删会连带清掉同进程里
+        // 其他用例的批次——测试按文件顺序跑，后跑的那个就查不到自己的数据了。
+        if ($this->createdBatchIds !== []) {
+            DB::table('broadcast_batches')->whereIn('id', $this->createdBatchIds)->delete();
+        }
+
         if ($this->createdUserIds !== []) {
             DB::table('user_notifications')->whereIn('user_id', $this->createdUserIds)->delete();
-            DB::table('broadcast_batches')->where('created_by', 1)->delete();
             DB::table('user_accounts')->whereIn('user_id', $this->createdUserIds)->delete();
             DB::table('users')->whereIn('id', $this->createdUserIds)->delete();
         }
@@ -139,6 +148,7 @@ class CustomerOperationsTest extends TestCase
             [],
             1
         );
+        $this->createdBatchIds[] = (int) $batch->id;
 
         $this->assertSame(BroadcastBatch::STATUS_DONE, (string) $batch->status);
         $this->assertGreaterThan(0, (int) $batch->target_count);
@@ -181,7 +191,7 @@ class CustomerOperationsTest extends TestCase
 
     public function test_customer_care_skips_when_disabled(): void
     {
-        $result = app(\App\Services\Automation\CustomerCareService::class)->run();
+        $result = app(CustomerCareService::class)->run();
 
         // 默认关闭：关怀消息发错对象比不发更伤客户关系
         $this->assertSame('skipped', $result['status']);

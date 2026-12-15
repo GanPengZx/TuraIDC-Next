@@ -10,8 +10,8 @@ use App\Http\Requests\Admin\V2\Alert\SaveAlertConfigRequest;
 use App\Http\Requests\Admin\V2\Alert\TestAlertChannelRequest;
 use App\Models\AlertLog;
 use App\Services\System\AdminAlertService;
-use App\Services\System\AlertService;
 use App\Services\System\AlertSceneDetector;
+use App\Services\System\AlertService;
 use Illuminate\Http\JsonResponse;
 
 /**

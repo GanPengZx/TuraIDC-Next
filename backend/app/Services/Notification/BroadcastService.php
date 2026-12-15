@@ -8,7 +8,6 @@ use App\Exceptions\BusinessException;
 use App\Models\BroadcastBatch;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**

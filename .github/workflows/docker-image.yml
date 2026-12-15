@@ -15,7 +15,9 @@
 #   前端构建需要四个公开地址（build args），推荐配在 Variables（明文，非敏感）：
 #   APP_URL / FRONTEND_URL / CLIENT_CONSOLE_URL / ADMIN_URL
 #   （CLIENT_SESSION_COOKIE_DOMAIN 跨子域共享登录态时再配，未配置则传空）
-#   未配 Variables 时回落读取同名 Secrets；两者都没配则前端构建失败，以提示你补全。
+#   未配 Variables 时回落读取同名 Secrets；两者都没配则使用 example.com 占位值——
+#   镜像能构建成功，但**不能直接用于生产**（前端里烧死了占位域名）。
+#   要发布可用镜像，必须在 Variables 或 Secrets 中配置真实的四个地址。
 #   注意：不想用 CI 也可本地构建——deploy/docker/.env 直接提供这些值，
 #   运行 docker compose up -d --build 即可，GitHub 侧无需任何配置。
 # ============================================================================
@@ -187,10 +189,10 @@ jobs:
           context: .
           file: deploy/docker/frontends/Dockerfile
           build-args: |
-            APP_URL=${{ vars.APP_URL || secrets.APP_URL }}
-            FRONTEND_URL=${{ vars.FRONTEND_URL || secrets.FRONTEND_URL }}
-            CLIENT_CONSOLE_URL=${{ vars.CLIENT_CONSOLE_URL || secrets.CLIENT_CONSOLE_URL }}
-            ADMIN_URL=${{ vars.ADMIN_URL || secrets.ADMIN_URL }}
+            APP_URL=${{ vars.APP_URL || secrets.APP_URL || 'https://api.example.com' }}
+            FRONTEND_URL=${{ vars.FRONTEND_URL || secrets.FRONTEND_URL || 'https://www.example.com' }}
+            CLIENT_CONSOLE_URL=${{ vars.CLIENT_CONSOLE_URL || secrets.CLIENT_CONSOLE_URL || 'https://www.example.com/console' }}
+            ADMIN_URL=${{ vars.ADMIN_URL || secrets.ADMIN_URL || 'https://admin.example.com' }}
             CLIENT_SESSION_COOKIE_DOMAIN=${{ vars.CLIENT_SESSION_COOKIE_DOMAIN || secrets.CLIENT_SESSION_COOKIE_DOMAIN }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}

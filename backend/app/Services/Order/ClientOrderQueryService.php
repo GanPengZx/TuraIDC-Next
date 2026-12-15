@@ -8,7 +8,9 @@ use App\Constants\OrderStatus;
 use App\Constants\OrderType;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\ProductCatalog\ProductFullPathResolver;
+use App\Services\User\TeamScopeService;
 use App\Support\PaymentChannelProjection;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -121,13 +123,13 @@ class ClientOrderQueryService
      */
     private function visibleUserIdsFor(int $userId): array
     {
-        $user = \App\Models\User::query()->find($userId);
+        $user = User::query()->find($userId);
 
-        if (! $user instanceof \App\Models\User) {
+        if (! $user instanceof User) {
             return [$userId];
         }
 
-        return app(\App\Services\User\TeamScopeService::class)->visibleUserIds($user);
+        return app(TeamScopeService::class)->visibleUserIds($user);
     }
 
     private function findForUser(int $userId, int $orderId): Order

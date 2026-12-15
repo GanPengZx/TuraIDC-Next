@@ -7,17 +7,19 @@ namespace App\Services\Finance;
 use App\Constants\InvoiceApplicationStatus;
 use App\Constants\InvoiceKind;
 use App\Constants\InvoiceStatus;
+use App\Constants\InvoiceType;
 use App\Exceptions\BusinessException;
 use App\Models\Invoice;
 use App\Models\InvoiceApplication;
 use App\Models\InvoiceApplicationItem;
 use App\Models\InvoiceTitle;
 use App\Models\User;
+use App\Services\Auth\EnterpriseVerificationService;
 use App\Support\Money;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 /**
  * 用户侧开票服务：可开票账单查询、抬头管理、申请提交与取消。
@@ -78,7 +80,7 @@ class TaxInvoiceService
                 'id' => (int) $invoice->id,
                 'invoice_no' => (string) $invoice->invoice_no,
                 'type' => (string) $invoice->type,
-                'type_label' => \App\Constants\InvoiceType::label((string) $invoice->type),
+                'type_label' => InvoiceType::label((string) $invoice->type),
                 'product_spec' => (string) ($invoice->product_spec_snapshot ?? ''),
                 'amount' => $this->fromCents($paidCents),
                 'paid_at' => optional($invoice->paid_at)->format('Y-m-d H:i:s'),
@@ -221,7 +223,7 @@ class TaxInvoiceService
      * 提交开票申请。
      *
      * @param  array<string, mixed>  $payload  invoice_title_id / invoice_kind / invoice_ids / remark
-     * @param  array<string, mixed>  $context   trace_id 等
+     * @param  array<string, mixed>  $context  trace_id 等
      */
     public function apply(User $user, array $payload, array $context = []): InvoiceApplication
     {
@@ -265,7 +267,7 @@ class TaxInvoiceService
                 // 个人抬头不受此限——个人开票用个人姓名即可。
                 if ($title->isCompany()) {
                     throw_if(
-                        ! app(\App\Services\Auth\EnterpriseVerificationService::class)->isEnterpriseVerified($user),
+                        ! app(EnterpriseVerificationService::class)->isEnterpriseVerified($user),
                         new BusinessException('企业抬头需要先完成企业实名认证，请前往「实名认证」提交营业执照')
                     );
                 }
@@ -353,7 +355,7 @@ class TaxInvoiceService
                     return $application;
                 });
             });
-        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+        } catch (LockTimeoutException) {
             throw new BusinessException('开票申请正在处理中，请勿重复提交');
         }
     }

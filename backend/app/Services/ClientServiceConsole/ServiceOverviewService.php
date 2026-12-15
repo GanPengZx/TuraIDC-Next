@@ -11,6 +11,7 @@ use App\Models\SecondProductGroup;
 use App\Models\Service;
 use App\Models\ThirdProductGroup;
 use App\Models\User;
+use App\Services\User\TeamScopeService;
 use App\Support\ProductGroupHierarchyFields;
 use App\Support\ProductGroupIcon;
 use App\Support\SqlLike;
@@ -54,7 +55,7 @@ class ServiceOverviewService
     public function __construct(
         private readonly ServiceTransformService $transformService,
         private readonly ServiceResolverService $resolverService,
-        private readonly \App\Services\User\TeamScopeService $teamScope,
+        private readonly TeamScopeService $teamScope,
     ) {}
 
     public function paginateForUser(User $user, array $filters = []): array

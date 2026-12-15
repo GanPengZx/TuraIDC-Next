@@ -9,6 +9,7 @@ use App\Models\CreditRecord;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Models\UserAccount;
+use App\Services\Auth\EnterpriseVerificationService;
 use App\Support\Money;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -49,7 +50,7 @@ class CreditService
      */
     public function statusFor(User $user): array
     {
-        $enterpriseVerified = app(\App\Services\Auth\EnterpriseVerificationService::class)
+        $enterpriseVerified = app(EnterpriseVerificationService::class)
             ->isEnterpriseVerified($user);
 
         $limitCents = $this->toCents($this->limitFor($user));
@@ -150,7 +151,7 @@ class CreditService
                 // 企业账期只对企业客户开放：这里必须再校验一次，
                 // 不能只依赖 statusFor（调用方可能绕过它直接消费额度）。
                 throw_if(
-                    ! app(\App\Services\Auth\EnterpriseVerificationService::class)->isEnterpriseVerified($user),
+                    ! app(EnterpriseVerificationService::class)->isEnterpriseVerified($user),
                     new BusinessException('信用额度仅对企业客户开放，请先完成企业实名认证')
                 );
 
