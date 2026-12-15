@@ -31,7 +31,7 @@ sudo ufw allow 8080,8081,8082,8083/tcp
 sudo ufw reload
 ```
 
-> 生产环境建议只放行 80/443，用 Nginx 反代这四个端口（见第六节）。
+> 生产环境建议只放行 80/443，用 Nginx 反代这四个端口（见第七节）。
 
 ### 1.3 准备域名（可选但推荐）
 
@@ -135,7 +135,64 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 
 ---
 
-## 四、启动
+## 四、两种初始化路径（先读这一节）
+
+系统有**两套初始化机制**，Docker 部署默认走 A，但 B 也可用。搞清楚区别能省很多事。
+
+### A. 自动初始化（Docker 默认）
+
+容器启动时 entrypoint 检测数据库表数量：
+
+- **空库** → 跑 `install_db.py`：导入 schema、执行迁移、创建管理员 `cerbo`，密码取 `.env` 的 `INSTALL_ADMIN_PASSWORD`
+- **有数据** → 只跑 `migrate --force` 做增量迁移
+
+站点地址、数据库连接全部来自 `.env`。**不需要打开任何安装页面**，`docker compose up -d` 之后直接登录即可。
+
+### B. 安装向导（Web 界面）
+
+后端内置一个 Web 安装向导：`http://服务器IP:8080/install`
+
+四步流程：
+
+| 步骤        | 内容                                            |
+| ----------- | ----------------------------------------------- |
+| 1. 环境检测 | PHP 扩展、目录权限、`.env` 可写性               |
+| 2. 依赖测试 | 数据库连通性、Redis 连通性（填了才测）          |
+| 3. 站点配置 | 站点名、四个地址、数据库、Redis、管理员账号密码 |
+| 4. 执行安装 | 写 `.env` → 建库 → 迁移 → 建管理员 → 写安装锁   |
+
+### 该用哪个
+
+| 场景              | 选择          | 原因                                                              |
+| ----------------- | ------------- | ----------------------------------------------------------------- |
+| Docker 部署       | **A（默认）** | 地址与数据库已在 `.env` 配好，entrypoint 自动完成，不需要再填一遍 |
+| 裸机 / 宝塔部署   | **B**         | 没有 entrypoint，靠向导生成 `.env` 与建库                         |
+| Docker 但想用向导 | B 也可以      | 见下方「用向导替代手改 .env」                                     |
+
+### 用向导替代手改 .env（Docker 场景）
+
+如果不想在 `.env` 里手填地址与密码，可以让向导来做：
+
+1. `.env` 里**只留** `DB_ROOT_PASSWORD`（MySQL 容器建库需要）与四个端口
+2. `docker compose up -d`
+3. 浏览器打开 `http://服务器IP:8080/install`
+4. 按向导填四个地址、数据库（主机填 `mysql`、用户名 `turaidc`、密码用 `.env` 的 `DB_PASSWORD`）、管理员账号
+5. 提交后向导会写 `.env` 并完成建库与迁移
+
+> **重要限制**：`app` 容器的 `entrypoint.sh` 每次启动都会执行 `> .env` **清空并重建** `backend/.env`，
+> 唯一配置源是 compose 的 `deploy/docker/.env`。所以向导写入的配置在**容器重启后会被覆盖**。
+>
+> 结论：
+>
+> - **Docker 生产部署** → 以 compose 的 `.env` 为准，用方式 A（自动初始化），不要依赖向导
+> - **向导的价值场景** → 裸机 / 宝塔部署（没有 entrypoint 覆盖问题），见 [裸机部署](bare-metal.md)
+> - 想在 Docker 里用向导试玩 → 可以，但重启后配置回滚
+>
+> 向导执行完会写安装锁 `storage/install.lock` 并检测管理员表，之后访问 `/install` 返回 404。
+
+---
+
+## 五、启动
 
 ### 方式 A：拉取预构建镜像（推荐）
 
@@ -203,7 +260,7 @@ curl http://127.0.0.1:8080/api/ready     # 检查 DB/Cache/Storage/Scheduler
 
 ---
 
-## 五、首次登录
+## 六、首次登录
 
 ### 管理员账号
 
@@ -228,11 +285,11 @@ curl http://127.0.0.1:8080/api/ready     # 检查 DB/Cache/Storage/Scheduler
 
 ---
 
-## 六、配 HTTPS（生产必须）
+## 七、配 HTTPS（生产必须）
 
 容器内部只跑 HTTP，TLS 由宿主机 Nginx 终止。
 
-### 6.1 改端口只绑本机
+### 7.1 改端口只绑本机
 
 编辑 `.env`：
 
@@ -249,14 +306,14 @@ docker compose up -d    # 重建生效
 
 这样 8080-8083 只监听本机，外部只能通过 Nginx 访问。
 
-### 6.2 装 Nginx + Certbot
+### 7.2 装 Nginx + Certbot
 
 ```bash
 sudo apt update
 sudo apt install -y nginx certbot python3-certbot-nginx
 ```
 
-### 6.3 配置反代
+### 7.3 配置反代
 
 ```bash
 sudo nano /etc/nginx/sites-available/turaidc
@@ -328,7 +385,7 @@ sudo ln -s /etc/nginx/sites-available/turaidc /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 6.4 申请证书
+### 7.4 申请证书
 
 ```bash
 sudo certbot --nginx -d api.example.com -d www.example.com \
@@ -337,7 +394,7 @@ sudo certbot --nginx -d api.example.com -d www.example.com \
 
 Certbot 会自动改写 Nginx 配置加 443 与证书路径，并设置自动续期。
 
-### 6.5 确认环境变量
+### 7.5 确认环境变量
 
 `.env` 里四个地址必须是 `https://`，且 `SESSION_SECURE_COOKIE=true`：
 
@@ -361,9 +418,9 @@ docker compose up -d --build frontends
 
 ---
 
-## 七、日常运维
+## 八、日常运维
 
-### 7.1 查看状态与日志
+### 8.1 查看状态与日志
 
 ```bash
 cd /opt/turaidc/deploy/docker
@@ -374,13 +431,13 @@ docker compose logs -f frontends     # 前端日志
 docker compose logs --tail=100 app   # 最近 100 行
 ```
 
-### 7.2 重启单个服务
+### 8.2 重启单个服务
 
 ```bash
 docker compose restart app
 ```
 
-### 7.3 升级
+### 8.3 升级
 
 ```bash
 cd /opt/turaidc
@@ -398,7 +455,7 @@ cd deploy/docker && docker compose pull && docker compose up -d
 docker compose logs -f app
 ```
 
-### 7.4 备份
+### 8.4 备份
 
 `deploy/docker/backup.sh` 导出 MySQL：
 
@@ -419,7 +476,7 @@ sudo crontab -e
 0 3 * * * cd /opt/turaidc/deploy/docker && ./backup.sh >> /var/log/turaidc-backup.log 2>&1
 ```
 
-### 7.5 进入容器排查
+### 8.5 进入容器排查
 
 ```bash
 # 进后端容器
@@ -434,7 +491,7 @@ docker compose exec app php artisan queue:work --once
 docker compose exec mysql mysql -uroot -p turaidc
 ```
 
-### 7.6 定时任务
+### 8.6 定时任务
 
 容器内已有 supervisord 管理 cron 与 queue worker，不需要宿主机配 crontab。确认：
 
@@ -444,7 +501,7 @@ docker compose exec app ps aux | grep -E "cron|queue"
 
 ---
 
-## 八、常见问题
+## 九、常见问题
 
 ### 启动卡在 MySQL 初始化
 
@@ -516,7 +573,7 @@ docker compose up -d
 
 ---
 
-## 九、单域名部署（不用子域）
+## 十、单域名部署（不用子域）
 
 如果只有一台服务器一个域名，用路径区分：
 
@@ -570,7 +627,7 @@ server {
 
 ---
 
-## 十、最小可用检查清单
+## 十一、最小可用检查清单
 
 部署完成后逐项确认：
 

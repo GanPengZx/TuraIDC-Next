@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker.md
-sourceHash: d25eb9d580e2d7084f6cd1b022f29d36312fdf9a997fcb273381a19d124cd570
+sourceHash: c65405093e494fdfca1d7481820011c3dd01e13341f3e9643ff205b9f84bb37c
 generated: zh-tw
 ---
 
@@ -26,19 +26,19 @@ docker compose version    # 需要 v2.20+（远程 DB 模式的 required:false �
 
 默认映射到宿主机：
 
-| 端口 | 服务 |
-| ---- | ---- |
+| 端口 | 服务        |
+| ---- | ----------- |
 | 8080 | API（后端） |
-| 8081 | 官网 |
-| 8082 | 用户控制台 |
-| 8083 | 管理端 |
+| 8081 | 官网        |
+| 8082 | 用户控制台  |
+| 8083 | 管理端      |
 
 ```bash
 sudo ufw allow 8080,8081,8082,8083/tcp
 sudo ufw reload
 ```
 
-> 生产环境建议只放行 80/443，用 Nginx 反代这四个端口（见第六节）。
+> 生产环境建议只放行 80/443，用 Nginx 反代这四个端口（见第七节）。
 
 ### 1.3 准备域名（可选但推荐）
 
@@ -121,13 +121,13 @@ openssl rand -base64 24 | tr -d '/+=' | head -c 24; echo
 
 ### 關鍵配置說明
 
-| 變數 | 說明 |
-| ---- | ---- |
-| `APP_KEY` | **不要設**。容器啟動時 entrypoint 自動生成並寫入 `backend/.env`。設了反而會被忽略 |
-| `DB_HOST` / `REDIS_HOST` | **留空** = 用編排內的 MySQL / Redis 容器（推薦）。填遠端地址 = 不啟動本地容器 |
-| `SESSION_SECURE_COOKIE` | HTTPS 環境 `true`，純 HTTP 除錯時 `false` |
-| `CLIENT_SESSION_COOKIE_DOMAIN` | 跨子域共享登入態時填 `.example.com`，單域留空 |
-| `IMAGE_TAG` | 想用特定版本時填 `v0.6.0`，預設 `latest` |
+| 變數                           | 說明                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `APP_KEY`                      | **不要設**。容器啟動時 entrypoint 自動生成並寫入 `backend/.env`。設了反而會被忽略 |
+| `DB_HOST` / `REDIS_HOST`       | **留空** = 用編排內的 MySQL / Redis 容器（推薦）。填遠端地址 = 不啟動本地容器     |
+| `SESSION_SECURE_COOKIE`        | HTTPS 環境 `true`，純 HTTP 除錯時 `false`                                         |
+| `CLIENT_SESSION_COOKIE_DOMAIN` | 跨子域共享登入態時填 `.example.com`，單域留空                                     |
+| `IMAGE_TAG`                    | 想用特定版本時填 `v0.6.0`，預設 `latest`                                          |
 
 ### 安全校驗（重要）
 
@@ -142,7 +142,63 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 
 ---
 
-## 四、啟動
+## 四、兩種初始化路徑（先讀這一節）
+
+系統有**兩套初始化機制**，Docker 部署預設走 A，但 B 也可用。搞清楚區別能省很多事。
+
+### A. 自動初始化（Docker 預設）
+
+容器啟動時 entrypoint 檢測資料庫表數量：
+
+- **空庫** → 跑 `install_db.py`：匯入 schema、執行遷移、建立管理員 `cerbo`，密碼取 `.env` 的 `INSTALL_ADMIN_PASSWORD`
+- **有資料** → 只跑 `migrate --force` 做增量遷移
+
+站點地址、資料庫連線全部來自 `.env`。**不需要開啟任何安裝頁面**，`docker compose up -d` 之後直接登入即可。
+
+### B. 安裝嚮導（Web 介面）
+
+後端內建一個 Web 安裝嚮導：`http://服务器IP:8080/install`
+
+四步流程：
+
+| 步驟 | 內容 |
+| ---- | ---- |
+| 1. 環境檢測 | PHP 擴充套件、目錄許可權、`.env` 可寫性 |
+| 2. 依賴測試 | 資料庫連通性、Redis 連通性（填了才測） |
+| 3. 站點配置 | 站點名、四個地址、資料庫、Redis、管理員賬號密碼 |
+| 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖 |
+
+### 該用哪個
+
+| 場景 | 選擇 | 原因 |
+| ---- | ---- | ---- |
+| Docker 部署 | **A（預設）** | 地址與資料庫已在 `.env` 配好，entrypoint 自動完成，不需要再填一遍 |
+| 裸機 / 寶塔部署 | **B** | 沒有 entrypoint，靠嚮導生成 `.env` 與建庫 |
+| Docker 但想用嚮導 | B 也可以 | 見下方「用嚮導替代手改 .env」 |
+
+### 用嚮導替代手改 .env（Docker 場景）
+
+如果不想在 `.env` 裡手填地址與密碼，可以讓嚮導來做：
+
+1. `.env` 裡**只留** `DB_ROOT_PASSWORD`（MySQL 容器建庫需要）與四個埠
+2. `docker compose up -d`
+3. 瀏覽器開啟 `http://服务器IP:8080/install`
+4. 按嚮導填四個地址、資料庫（主機填 `mysql`、使用者名稱 `turaidc`、密碼用 `.env` 的 `DB_PASSWORD`）、管理員賬號
+5. 提交後向導會寫 `.env` 並完成建庫與遷移
+
+> **重要限制**：`app` 容器的 `entrypoint.sh` 每次啟動都會執行 `> .env` **清空並重建** `backend/.env`，
+> 唯一配置源是 compose 的 `deploy/docker/.env`。所以嚮導寫入的配置在**容器重啟後會被覆蓋**。
+>
+> 結論：
+> - **Docker 生產部署** → 以 compose 的 `.env` 為準，用方式 A（自動初始化），不要依賴嚮導
+> - **嚮導的價值場景** → 裸機 / 寶塔部署（沒有 entrypoint 覆蓋問題），見 [裸機部署](bare-metal.md)
+> - 想在 Docker 裡用嚮導試玩 → 可以，但重啟後配置回滾
+>
+> 嚮導執行完會寫安裝鎖 `storage/install.lock` 並檢測管理員表，之後訪問 `/install` 返回 404。
+
+---
+
+## 五、啟動
 
 ### 方式 A：拉取預構建映象（推薦）
 
@@ -210,15 +266,15 @@ curl http://127.0.0.1:8080/api/ready     # 检查 DB/Cache/Storage/Scheduler
 
 ---
 
-## 五、首次登入
+## 六、首次登入
 
 ### 管理員賬號
 
-| 項 | 值 |
-| ---- | ---- |
-| 地址 | `http://你的服务器IP:8083` |
-| 使用者名稱 | `cerbo` |
-| 密碼 | `.env` 裡的 `INSTALL_ADMIN_PASSWORD` |
+| 項     | 值                                   |
+| ------ | ------------------------------------ |
+| 地址   | `http://你的服务器IP:8083`           |
+| 使用者名稱 | `cerbo`                              |
+| 密碼   | `.env` 裡的 `INSTALL_ADMIN_PASSWORD` |
 
 **登入後立刻改密碼**，然後刪掉 `.env` 裡的 `INSTALL_ADMIN_PASSWORD`（防止洩露）。
 
@@ -235,11 +291,11 @@ curl http://127.0.0.1:8080/api/ready     # 检查 DB/Cache/Storage/Scheduler
 
 ---
 
-## 六、配 HTTPS（生產必須）
+## 七、配 HTTPS（生產必須）
 
 容器內部只跑 HTTP，TLS 由宿主機 Nginx 終止。
 
-### 6.1 改埠只綁本機
+### 7.1 改埠只綁本機
 
 編輯 `.env`：
 
@@ -256,14 +312,14 @@ docker compose up -d    # 重建生效
 
 這樣 8080-8083 只監聽本機，外部只能通過 Nginx 訪問。
 
-### 6.2 裝 Nginx + Certbot
+### 7.2 裝 Nginx + Certbot
 
 ```bash
 sudo apt update
 sudo apt install -y nginx certbot python3-certbot-nginx
 ```
 
-### 6.3 配置反代
+### 7.3 配置反代
 
 ```bash
 sudo nano /etc/nginx/sites-available/turaidc
@@ -335,7 +391,7 @@ sudo ln -s /etc/nginx/sites-available/turaidc /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 6.4 申請證書
+### 7.4 申請證書
 
 ```bash
 sudo certbot --nginx -d api.example.com -d www.example.com \
@@ -344,7 +400,7 @@ sudo certbot --nginx -d api.example.com -d www.example.com \
 
 Certbot 會自動改寫 Nginx 配置加 443 與證書路徑，並設定自動續期。
 
-### 6.5 確認環境變數
+### 7.5 確認環境變數
 
 `.env` 裡四個地址必須是 `https://`，且 `SESSION_SECURE_COOKIE=true`：
 
@@ -368,9 +424,9 @@ docker compose up -d --build frontends
 
 ---
 
-## 七、日常運維
+## 八、日常運維
 
-### 7.1 檢視狀態與日誌
+### 8.1 檢視狀態與日誌
 
 ```bash
 cd /opt/turaidc/deploy/docker
@@ -381,13 +437,13 @@ docker compose logs -f frontends     # 前端日志
 docker compose logs --tail=100 app   # 最近 100 行
 ```
 
-### 7.2 重啟單個服務
+### 8.2 重啟單個服務
 
 ```bash
 docker compose restart app
 ```
 
-### 7.3 升級
+### 8.3 升級
 
 ```bash
 cd /opt/turaidc
@@ -405,7 +461,7 @@ cd deploy/docker && docker compose pull && docker compose up -d
 docker compose logs -f app
 ```
 
-### 7.4 備份
+### 8.4 備份
 
 `deploy/docker/backup.sh` 匯出 MySQL：
 
@@ -426,7 +482,7 @@ sudo crontab -e
 0 3 * * * cd /opt/turaidc/deploy/docker && ./backup.sh >> /var/log/turaidc-backup.log 2>&1
 ```
 
-### 7.5 進入容器排查
+### 8.5 進入容器排查
 
 ```bash
 # 进后端容器
@@ -441,7 +497,7 @@ docker compose exec app php artisan queue:work --once
 docker compose exec mysql mysql -uroot -p turaidc
 ```
 
-### 7.6 定時任務
+### 8.6 定時任務
 
 容器內已有 supervisord 管理 cron 與 queue worker，不需要宿主機配 crontab。確認：
 
@@ -451,7 +507,7 @@ docker compose exec app ps aux | grep -E "cron|queue"
 
 ---
 
-## 八、常見問題
+## 九、常見問題
 
 ### 啟動卡在 MySQL 初始化
 
@@ -476,11 +532,11 @@ docker compose logs app | tail -50
 
 常見原因：
 
-| 報錯 | 原因 | 解決 |
-| ---- | ---- | ---- |
-| `请修改 INSTALL_ADMIN_PASSWORD` | 用了示例值 | 改 `.env` |
-| `DB_PASSWORD 不能与 DB_ROOT_PASSWORD 相同` | 兩密碼一樣 | 改成不同值 |
-| `APP_KEY` 相關 | 手動設了 `APP_KEY` 環境變數 | 從 `.env` 刪掉 |
+| 報錯                                       | 原因                        | 解決           |
+| ------------------------------------------ | --------------------------- | -------------- |
+| `请修改 INSTALL_ADMIN_PASSWORD`            | 用了示例值                  | 改 `.env`      |
+| `DB_PASSWORD 不能与 DB_ROOT_PASSWORD 相同` | 兩密碼一樣                  | 改成不同值     |
+| `APP_KEY` 相關                             | 手動設了 `APP_KEY` 環境變數 | 從 `.env` 刪掉 |
 
 ### 頁面能開啟但登入不了
 
@@ -523,7 +579,7 @@ docker compose up -d
 
 ---
 
-## 九、單域名部署（不用子域）
+## 十、單域名部署（不用子域）
 
 如果只有一臺伺服器一個域名，用路徑區分：
 
@@ -577,7 +633,7 @@ server {
 
 ---
 
-## 十、最小可用檢查清單
+## 十一、最小可用檢查清單
 
 部署完成後逐項確認：
 
@@ -665,16 +721,16 @@ EOF
 
 ## 附：埠與卷速查
 
-| 項 | 值 |
-| ---- | ---- |
-| 容器名 | `turaidc-mysql` / `turaidc-redis` / `turaidc-app` / `turaidc-frontends` |
-| 埠 | 8080 API / 8081 官網 / 8082 控制台 / 8083 管理端 |
-| 資料卷 | `mysql-data` / `redis-data` / `app-storage` / `app-uploads` / `app-media` |
-| 後端映象 | `ghcr.io/<owner>/turaidc-app:<tag>` |
-| 前端映象 | `ghcr.io/<owner>/turaidc-frontends:<tag>` |
-| 預設管理員 | `cerbo` |
-| 編排檔案 | `deploy/docker/docker-compose.yml` |
-| 環境變數 | `deploy/docker/.env` |
+| 項         | 值                                                                        |
+| ---------- | ------------------------------------------------------------------------- |
+| 容器名     | `turaidc-mysql` / `turaidc-redis` / `turaidc-app` / `turaidc-frontends`   |
+| 埠       | 8080 API / 8081 官網 / 8082 控制台 / 8083 管理端                          |
+| 資料卷     | `mysql-data` / `redis-data` / `app-storage` / `app-uploads` / `app-media` |
+| 後端映象   | `ghcr.io/<owner>/turaidc-app:<tag>`                                       |
+| 前端映象   | `ghcr.io/<owner>/turaidc-frontends:<tag>`                                 |
+| 預設管理員 | `cerbo`                                                                   |
+| 編排檔案   | `deploy/docker/docker-compose.yml`                                        |
+| 環境變數   | `deploy/docker/.env`                                                      |
 
 資料卷在哪：
 

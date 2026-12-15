@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker.md
-sourceHash: d25eb9d580e2d7084f6cd1b022f29d36312fdf9a997fcb273381a19d124cd570
+sourceHash: c65405093e494fdfca1d7481820011c3dd01e13341f3e9643ff205b9f84bb37c
 translatedAt: 2026-12-15
 ---
 
@@ -35,7 +35,7 @@ sudo ufw allow 8080,8081,8082,8083/tcp
 sudo ufw reload
 ```
 
-> In production, expose only 80/443 and reverse-proxy these four ports (see section 6).
+> In production, expose only 80/443 and reverse-proxy these four ports (see section 8).
 
 ### 1.3 Prepare domains (recommended)
 
@@ -139,7 +139,53 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 
 ---
 
-## 4. Start
+## 4. Two initialization paths (read this first)
+
+The system has **two initialization mechanisms**. Docker deployments default to A, but B also works. Understanding the difference saves time.
+
+### A. Automatic initialization (Docker default)
+
+On startup the entrypoint counts tables in the database:
+
+- **Empty database** → runs `install_db.py`: imports the schema, applies migrations, creates admin `cerbo` with the password from `INSTALL_ADMIN_PASSWORD`
+- **Existing data** → runs only `migrate --force` for incremental migrations
+
+Site addresses and database connections all come from `.env`. **No install page is needed** — `docker compose up -d` and log in directly.
+
+### B. Web install wizard
+
+The backend ships a web installer at `http://SERVER_IP:8080/install` with four steps:
+
+| Step                  | Content                                                                           |
+| --------------------- | --------------------------------------------------------------------------------- |
+| 1. Environment check  | PHP extensions, directory permissions, `.env` writability                         |
+| 2. Dependency test    | Database connectivity, Redis connectivity (only if provided)                      |
+| 3. Site configuration | Site name, four addresses, database, Redis, admin credentials                     |
+| 4. Install            | Writes `.env` → creates database → migrates → creates admin → writes install lock |
+
+### Which one to use
+
+| Scenario                   | Choice          | Why                                                                           |
+| -------------------------- | --------------- | ----------------------------------------------------------------------------- |
+| Docker deployment          | **A (default)** | Addresses and database are already in `.env`; the entrypoint handles the rest |
+| Bare metal / BT Panel      | **B**           | No entrypoint exists, so the wizard generates `.env` and creates the database |
+| Docker but want the wizard | B works too     | See the limitation below                                                      |
+
+### Limitation: the wizard in Docker
+
+The `app` container runs `> .env` on every boot, **truncating and regenerating** `backend/.env` from the compose `.env`. Anything the wizard writes is overwritten on the next container restart.
+
+Therefore:
+
+- **Docker production** → treat the compose `.env` as the single source of truth and use path A
+- **Where the wizard shines** → bare metal / BT Panel deployments (no entrypoint overwrite), see [Bare-metal deployment](bare-metal.md)
+- Trying the wizard in Docker is fine, but configuration reverts on restart
+
+After a successful run the wizard writes `storage/install.lock` and checks the admin table; `/install` then returns 404.
+
+---
+
+## 5. Start
 
 ### Option A: pull prebuilt images (recommended)
 
@@ -203,7 +249,7 @@ curl http://127.0.0.1:8080/api/ready     # 检查 DB/Cache/Storage/Scheduler
 
 ---
 
-## 5. First login
+## 6. First login
 
 ### Admin account
 
@@ -226,11 +272,11 @@ curl http://127.0.0.1:8080/api/ready     # 检查 DB/Cache/Storage/Scheduler
 
 ---
 
-## 6. HTTPS (required in production)
+## 7. HTTPS (required in production)
 
 Containers serve plain HTTP; TLS terminates on the host Nginx.
 
-### 6.1 Bind ports to localhost
+### 7.1 Bind ports to localhost
 
 Edit `.env`:
 
@@ -245,14 +291,14 @@ ADMIN_PORT=127.0.0.1:8083
 docker compose up -d    # 重建生效
 ```
 
-### 6.2 Install Nginx + Certbot
+### 7.2 Install Nginx + Certbot
 
 ```bash
 sudo apt update
 sudo apt install -y nginx certbot python3-certbot-nginx
 ```
 
-### 6.3 Reverse proxy config
+### 7.3 Reverse proxy config
 
 ```bash
 sudo nano /etc/nginx/sites-available/turaidc
@@ -324,7 +370,7 @@ sudo ln -s /etc/nginx/sites-available/turaidc /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 6.4 Issue certificates
+### 7.4 Issue certificates
 
 ```bash
 sudo certbot --nginx -d api.example.com -d www.example.com \
@@ -333,7 +379,7 @@ sudo certbot --nginx -d api.example.com -d www.example.com \
 
 Certbot rewrites the config for 443 and installs automatic renewal.
 
-### 6.5 Update the environment
+### 7.5 Update the environment
 
 All four URLs must use `https://` and `SESSION_SECURE_COOKIE=true`:
 
@@ -355,7 +401,7 @@ docker compose up -d --build frontends
 
 ---
 
-## 7. Day-to-day operations
+## 8. Day-to-day operations
 
 ### Logs and status
 
@@ -436,7 +482,7 @@ docker compose exec app ps aux | grep -E "cron|queue"
 
 ---
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 ### MySQL initialization hangs
 
@@ -506,7 +552,7 @@ docker compose up -d
 
 ---
 
-## 9. Single-domain deployment
+## 10. Single-domain deployment
 
 ```bash
 APP_URL=https://example.com
@@ -556,7 +602,7 @@ Leave `CLIENT_SESSION_COOKIE_DOMAIN` empty for single-domain setups.
 
 ---
 
-## 10. Minimal acceptance checks
+## 11. Minimal acceptance checks
 
 ```bash
 # 1. 四个容器都 Up
