@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/bt-panel.md
-sourceHash: 94f871bcd61cff90b7ca8013f929a271cacd94920344ae15ab33706a03a58205
+sourceHash: 874851790a6ae2aaff71b67059a10c15958a6e45ce7d24038f281403ccacc3ba
 translatedAt: 2026-11-28
 ---
 
@@ -237,7 +237,58 @@ Recommended options:
 - **Git clone**: BaoTa → App Store → Git plugin, or `git clone` on the command line
 - **BaoTa file upload**: upload an archive and extract it
 
-### 4.2 Configure .env
+### 4.2 Initialize: install wizard or hand-written .env
+
+Bare-metal / BT Panel deployments offer **two options**. The wizard is entirely browser-based and needs no manual config files.
+
+#### Option 1: web install wizard (recommended)
+
+Prerequisites (all completed in earlier steps):
+
+- Nginx site created with root pointing at `backend/public`, PHP 8.3 selected
+- MySQL database and user created (BT Panel "Databases" page)
+- Redis installed and running
+- Directory permissions relaxed (see 4.4; run `chown -R www-data:www-data storage bootstrap/cache` first if needed)
+
+Open in a browser:
+
+```
+http://api.你的域名.com/install
+```
+
+Four steps:
+
+| Step                  | Content                                                                           |
+| --------------------- | --------------------------------------------------------------------------------- |
+| 1. Environment check  | PHP extensions, directory permissions, `.env` writability                         |
+| 2. Dependency test    | Database connectivity, Redis connectivity (only if provided)                      |
+| 3. Site configuration | Site name, four addresses, database, Redis, admin credentials                     |
+| 4. Install            | Writes `.env` → creates database → migrates → creates admin → writes install lock |
+
+The wizard generates `APP_KEY`, creates the schema, runs migrations and creates the admin — **no manual `.env` editing**.
+
+Two hard validations (errors appear at the relevant step):
+
+- Admin password **at least 12 characters**
+- All four addresses must be full URLs with **distinct origins** (`scheme://host:port` cannot repeat)
+
+After a successful install `/install` returns 404 automatically (lock file plus non-empty admin table), so it is never exposed again.
+
+#### Option 2: hand-write .env, then initialize from the CLI
+
+Write `.env` as described in 4.2.1, then run:
+
+```bash
+cd /www/wwwroot/你的项目/backend
+python3 scripts/install_db.py
+```
+
+It imports the schema baseline, applies incremental migrations and creates admin `cerbo` (password from `INSTALL_ADMIN_PASSWORD`).
+
+> **Which to pick**: the wizard suits "I do not want to touch config files"; the CLI suits "`.env` is already prepared" or "I need idempotent re-runs".
+> After a wizard install the admin table is non-empty, so re-running `install_db.py` will not duplicate the admin (`firstOrNew` semantics).
+
+#### 4.2.1 Hand-write .env (for Option 2)
 
 ```bash
 cd /www/wwwroot/你的项目/backend

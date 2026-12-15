@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker.md
-sourceHash: 1b6040760ebe7d3c81b705a65262623f74c7acbea54be9cf11762941623c7662
+sourceHash: 4614da1f6c095d6fc17cdd9b72f76fa8c3c84484375eb835be59c7edd9320ca9
 translatedAt: 2026-12-15
 ---
 

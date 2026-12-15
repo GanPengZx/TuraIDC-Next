@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/bt-panel.md
-sourceHash: 94f871bcd61cff90b7ca8013f929a271cacd94920344ae15ab33706a03a58205
+sourceHash: 874851790a6ae2aaff71b67059a10c15958a6e45ce7d24038f281403ccacc3ba
 generated: zh-hk
 ---
 
@@ -239,7 +239,58 @@ location / {
 - **Git 克隆**：寶塔 → 軟件商店 → Git 插件，或命令行 `git clone`
 - **寶塔文件上傳**：壓縮包上傳後解壓
 
-### 4.2 配置 .env
+### 4.2 初始化：安裝嚮導或手寫 .env
+
+裸機 / 寶塔部署**兩種方式任選其一**。嚮導全程網頁操作，不需要手寫配置文件。
+
+#### 方式一：Web 安裝嚮導（推薦）
+
+前置條件（都在前面步驟完成）：
+
+- Nginx 站點已創建，根目錄指向 `backend/public`，PHP 8.3 已選
+- MySQL 數據庫與用戶已建好（寶塔「數據庫」頁面）
+- Redis 已安裝並運行
+- 目錄權限已放開（見 4.4，可先執行 `chown -R www-data:www-data storage bootstrap/cache`）
+
+瀏覽器訪問：
+
+```
+http://api.你的域名.com/install
+```
+
+四步流程：
+
+| 步驟 | 內容 |
+| ---- | ---- |
+| 1. 環境檢測 | PHP 擴展、目錄權限、`.env` 可寫性 |
+| 2. 依賴測試 | 數據庫連通性、Redis 連通性（填了才測） |
+| 3. 站點配置 | 站點名、四個地址、數據庫、Redis、管理員賬號密碼 |
+| 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖 |
+
+嚮導會自動生成 `APP_KEY`、創建數據庫表、跑遷移、建管理員，**不用手寫 `.env`**。
+
+兩條硬性校驗（不滿足會在對應步驟報錯）：
+
+- 管理員密碼**至少 12 位**
+- 四個站點地址必須是完整 URL 且 **origin 互不相同**（`scheme://host:port` 不能重複）
+
+裝完後 `/install` 自動返回 404（安裝鎖 + 管理員表雙重判斷），不會重複暴露。
+
+#### 方式二：手寫 .env 後命令行初始化
+
+按下文 4.2.1 手寫 `.env`，然後執行：
+
+```bash
+cd /www/wwwroot/你的项目/backend
+python3 scripts/install_db.py
+```
+
+導入 schema baseline、跑增量遷移、創建管理員 `cerbo`（密碼取 `.env` 的 `INSTALL_ADMIN_PASSWORD`）。
+
+> **怎麼選**：嚮導適合「不想碰配置文件」，全程網頁；命令行適合「`.env` 已備好」或「需要冪等重複執行」。
+> 嚮導裝完後管理員表非空，再跑 `install_db.py` 不會重複建管理員（`firstOrNew` 語義）。
+
+#### 4.2.1 手寫 .env（選方式二時）
 
 ```bash
 cd /www/wwwroot/你的项目/backend

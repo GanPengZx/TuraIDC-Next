@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker.md
-sourceHash: 1b6040760ebe7d3c81b705a65262623f74c7acbea54be9cf11762941623c7662
+sourceHash: 4614da1f6c095d6fc17cdd9b72f76fa8c3c84484375eb835be59c7edd9320ca9
 generated: zh-hk
 ---
 
@@ -195,13 +195,13 @@ DB_ROOT_PASSWORD=         # MySQL root 密码（建库用）
 
 ### 4.4 兩種部署方式的對照
 
-| | Docker 部署 | 裸機 / 寶塔部署 |
-| ---- | ---- | ---- |
-| 初始化者 | `entrypoint.sh` + `install_db.py` | Web 安裝嚮導 |
-| 配置來源 | `deploy/docker/.env` | 嚮導頁面，寫入 `backend/.env` |
-| 需要手改文件 | 是（一個 `.env`） | 否（全在網頁填） |
-| 管理員創建 | `cerbo` + `INSTALL_ADMIN_PASSWORD` | 嚮導第 3 步自填 |
-| `/install` 能否訪問 | **不能**（已安裝） | 能（首次部署時） |
+|                     | Docker 部署                        | 裸機 / 寶塔部署               |
+| ------------------- | ---------------------------------- | ----------------------------- |
+| 初始化者            | `entrypoint.sh` + `install_db.py`  | Web 安裝嚮導                  |
+| 配置來源            | `deploy/docker/.env`               | 嚮導頁面，寫入 `backend/.env` |
+| 需要手改文件        | 是（一個 `.env`）                  | 否（全在網頁填）              |
+| 管理員創建          | `cerbo` + `INSTALL_ADMIN_PASSWORD` | 嚮導第 3 步自填               |
+| `/install` 能否訪問 | **不能**（已安裝）                 | 能（首次部署時）              |
 
 ---
 

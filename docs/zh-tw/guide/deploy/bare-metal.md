@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/bare-metal.md
-sourceHash: 75a688abe31a93c1ac0381c004cde15e0cfee07ae49994c4952ee763fd41dccf
+sourceHash: 307363b5162ea601ebff7cbf858476271a96f7479046ad808360a890436699df
 generated: zh-tw
 ---
 
@@ -166,12 +166,12 @@ mkdir -p storage/framework/cache/data storage/framework/sessions storage/framewo
 
 配好 Nginx 反代後，瀏覽器訪問 `http://你的域名/install`，四步填完即可：
 
-| 步驟 | 內容 |
-| ---- | ---- |
-| 1. 環境檢測 | PHP 擴充套件、目錄許可權、`.env` 可寫性 |
-| 2. 依賴測試 | 資料庫連通性、Redis 連通性（填了才測） |
+| 步驟        | 內容                                            |
+| ----------- | ----------------------------------------------- |
+| 1. 環境檢測 | PHP 擴充套件、目錄許可權、`.env` 可寫性               |
+| 2. 依賴測試 | 資料庫連通性、Redis 連通性（填了才測）          |
 | 3. 站點配置 | 站點名、四個地址、資料庫、Redis、管理員賬號密碼 |
-| 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖 |
+| 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖   |
 
 嚮導會自動生成 `APP_KEY`、建立資料庫、匯入 schema、跑遷移、建管理員，**不需要手寫 `.env`**。
 
