@@ -1356,7 +1356,13 @@
       "title": "工单详情",
       "updatedAt": "更新时间",
       "user": "用户",
-      "userRole": "用户"
+      "userRole": "用户",
+      "ratedTip": "您已评价：{rating} 星",
+      "rateInvite": "工单已关闭，请为本次服务打分",
+      "ratePlaceholder": "说说您的感受（选填）",
+      "rateSubmit": "提交评价",
+      "rateRequired": "请先选择评分",
+      "rateThanks": "感谢您的评价"
     },
     "support": {
       "officialQqGroup": "官方QQ群",
