@@ -135,24 +135,13 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 
 ---
 
-## 四、两种初始化路径（先读这一节）
+## 四、为什么 Docker 下看不到安装向导
 
-系统有**两套初始化机制**，Docker 部署默认走 A，但 B 也可用。搞清楚区别能省很多事。
+系统确实内置了 Web 安装向导（`/install`），但 **Docker 部署下它一定打不开**。原因不是配置问题，是两条初始化路径互斥。
 
-### A. 自动初始化（Docker 默认）
+### 4.1 安装向导长什么样
 
-容器启动时 entrypoint 检测数据库表数量：
-
-- **空库** → 跑 `install_db.py`：导入 schema、执行迁移、创建管理员 `cerbo`，密码取 `.env` 的 `INSTALL_ADMIN_PASSWORD`
-- **有数据** → 只跑 `migrate --force` 做增量迁移
-
-站点地址、数据库连接全部来自 `.env`。**不需要打开任何安装页面**，`docker compose up -d` 之后直接登录即可。
-
-### B. 安装向导（Web 界面）
-
-后端内置一个 Web 安装向导：`http://服务器IP:8080/install`
-
-四步流程：
+裸机 / 宝塔部署时访问 `http://你的地址/install` 会看到四步向导：
 
 | 步骤        | 内容                                            |
 | ----------- | ----------------------------------------------- |
@@ -161,34 +150,51 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 | 3. 站点配置 | 站点名、四个地址、数据库、Redis、管理员账号密码 |
 | 4. 执行安装 | 写 `.env` → 建库 → 迁移 → 建管理员 → 写安装锁   |
 
-### 该用哪个
+向导会自动生成 `APP_KEY`、建库、导入 schema、跑迁移、创建管理员，全程不需要手改文件。
 
-| 场景              | 选择          | 原因                                                              |
-| ----------------- | ------------- | ----------------------------------------------------------------- |
-| Docker 部署       | **A（默认）** | 地址与数据库已在 `.env` 配好，entrypoint 自动完成，不需要再填一遍 |
-| 裸机 / 宝塔部署   | **B**         | 没有 entrypoint，靠向导生成 `.env` 与建库                         |
-| Docker 但想用向导 | B 也可以      | 见下方「用向导替代手改 .env」                                     |
+### 4.2 Docker 下为什么打不开
 
-### 用向导替代手改 .env（Docker 场景）
+三处机制叠加，导致向导在 Docker 里必然返回 404：
 
-如果不想在 `.env` 里手填地址与密码，可以让向导来做：
+**第一，容器启动就初始化完了。** `entrypoint.sh` 检测到空库时直接跑 `install_db.py`，导入 schema、跑迁移、创建管理员 `cerbo`。等你能访问页面时，数据库已经装好了。
 
-1. `.env` 里**只留** `DB_ROOT_PASSWORD`（MySQL 容器建库需要）与四个端口
-2. `docker compose up -d`
-3. 浏览器打开 `http://服务器IP:8080/install`
-4. 按向导填四个地址、数据库（主机填 `mysql`、用户名 `turaidc`、密码用 `.env` 的 `DB_PASSWORD`）、管理员账号
-5. 提交后向导会写 `.env` 并完成建库与迁移
+**第二，向导靠「已安装」判断拒绝访问。** `InstallService::isInstalled()` 的判定是：
 
-> **重要限制**：`app` 容器的 `entrypoint.sh` 每次启动都会执行 `> .env` **清空并重建** `backend/.env`，
-> 唯一配置源是 compose 的 `deploy/docker/.env`。所以向导写入的配置在**容器重启后会被覆盖**。
->
-> 结论：
->
-> - **Docker 生产部署** → 以 compose 的 `.env` 为准，用方式 A（自动初始化），不要依赖向导
-> - **向导的价值场景** → 裸机 / 宝塔部署（没有 entrypoint 覆盖问题），见 [裸机部署](bare-metal.md)
-> - 想在 Docker 里用向导试玩 → 可以，但重启后配置回滚
->
-> 向导执行完会写安装锁 `storage/install.lock` 并检测管理员表，之后访问 `/install` 返回 404。
+```php
+// 有安装锁，或管理员表里有任意一条记录，就认为已安装
+return is_file($this->lockPath())
+    || (Schema::hasTable('admin_users') && AdminUser::query()->exists());
+```
+
+`install_db.py` 创建了 `cerbo`，管理员表非空 → 判定为已安装 → `/install` 返回 404。
+
+**第三，entrypoint 每次启动都覆盖 `.env`。** 即使你绕过前两条进了向导，它写入的 `backend/.env` 也会在下次容器重启时被 `entrypoint.sh` 的 `: > .env` 清空重建，配置源永远只有 compose 的 `deploy/docker/.env`。
+
+### 4.3 那 Docker 部署怎么配
+
+**答案：全在 `deploy/docker/.env` 里配，不用向导。**
+
+entrypoint 要求以下三个变量必须有值且不能是示例值，否则直接 `exit 1` 拒绝启动：
+
+```bash
+INSTALL_ADMIN_PASSWORD=   # 管理员初始密码，install_db.py 用它建 cerbo
+DB_PASSWORD=              # 应用连库密码
+DB_ROOT_PASSWORD=         # MySQL root 密码（建库用）
+```
+
+加上四个站点地址，就是 Docker 部署需要你填的全部内容。详见下一节。
+
+> **如果你的目标是「用向导安装」**，说明你要的是裸机部署，不是 Docker。参见 [裸机部署](bare-metal.md)——那种部署方式没有 entrypoint 干预，向导可以完整走完四步。
+
+### 4.4 两种部署方式的对照
+
+|                     | Docker 部署                        | 裸机 / 宝塔部署               |
+| ------------------- | ---------------------------------- | ----------------------------- |
+| 初始化者            | `entrypoint.sh` + `install_db.py`  | Web 安装向导                  |
+| 配置来源            | `deploy/docker/.env`               | 向导页面，写入 `backend/.env` |
+| 需要手改文件        | 是（一个 `.env`）                  | 否（全在网页填）              |
+| 管理员创建          | `cerbo` + `INSTALL_ADMIN_PASSWORD` | 向导第 3 步自填               |
+| `/install` 能否访问 | **不能**（已安装）                 | 能（首次部署时）              |
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker.md
-sourceHash: b13ae13573dbb521144cd07ae7152d08514c1fd8f4c9f6c6549b4464b709a7a4
+sourceHash: 1b6040760ebe7d3c81b705a65262623f74c7acbea54be9cf11762941623c7662
 translatedAt: 2026-12-15
 ---
 
@@ -139,22 +139,13 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 
 ---
 
-## 4. Two initialization paths (read this first)
+## 4. Why the install wizard is unavailable under Docker
 
-The system has **two initialization mechanisms**. Docker deployments default to A, but B also works. Understanding the difference saves time.
+The system does ship a web installer at `/install`, but **it can never open in a Docker deployment**. This is not a configuration problem — the two initialization paths are mutually exclusive.
 
-### A. Automatic initialization (Docker default)
+### 4.1 What the wizard looks like
 
-On startup the entrypoint counts tables in the database:
-
-- **Empty database** → runs `install_db.py`: imports the schema, applies migrations, creates admin `cerbo` with the password from `INSTALL_ADMIN_PASSWORD`
-- **Existing data** → runs only `migrate --force` for incremental migrations
-
-Site addresses and database connections all come from `.env`. **No install page is needed** — `docker compose up -d` and log in directly.
-
-### B. Web install wizard
-
-The backend ships a web installer at `http://SERVER_IP:8080/install` with four steps:
+On a bare-metal or BT Panel deployment, visiting `http://YOUR_HOST/install` shows a four-step wizard:
 
 | Step                  | Content                                                                           |
 | --------------------- | --------------------------------------------------------------------------------- |
@@ -163,25 +154,51 @@ The backend ships a web installer at `http://SERVER_IP:8080/install` with four s
 | 3. Site configuration | Site name, four addresses, database, Redis, admin credentials                     |
 | 4. Install            | Writes `.env` → creates database → migrates → creates admin → writes install lock |
 
-### Which one to use
+The wizard generates `APP_KEY`, creates the database, imports the schema, runs migrations and creates the admin — no manual file editing at all.
 
-| Scenario                   | Choice          | Why                                                                           |
-| -------------------------- | --------------- | ----------------------------------------------------------------------------- |
-| Docker deployment          | **A (default)** | Addresses and database are already in `.env`; the entrypoint handles the rest |
-| Bare metal / BT Panel      | **B**           | No entrypoint exists, so the wizard generates `.env` and creates the database |
-| Docker but want the wizard | B works too     | See the limitation below                                                      |
+### 4.2 Why it returns 404 under Docker
 
-### Limitation: the wizard in Docker
+Three mechanisms combine to make the wizard unreachable:
 
-The `app` container runs `> .env` on every boot, **truncating and regenerating** `backend/.env` from the compose `.env`. Anything the wizard writes is overwritten on the next container restart.
+**First, the container initializes before you can reach a page.** `entrypoint.sh` detects an empty database and runs `install_db.py` directly, importing the schema, running migrations and creating admin `cerbo`. By the time the page is reachable, the database is already installed.
 
-Therefore:
+**Second, the wizard refuses installed sites.** `InstallService::isInstalled()` decides like this:
 
-- **Docker production** → treat the compose `.env` as the single source of truth and use path A
-- **Where the wizard shines** → bare metal / BT Panel deployments (no entrypoint overwrite), see [Bare-metal deployment](bare-metal.md)
-- Trying the wizard in Docker is fine, but configuration reverts on restart
+```php
+// Installed if the lock file exists OR the admin table has any row
+return is_file($this->lockPath())
+    || (Schema::hasTable('admin_users') && AdminUser::query()->exists());
+```
 
-After a successful run the wizard writes `storage/install.lock` and checks the admin table; `/install` then returns 404.
+`install_db.py` creates `cerbo`, so the admin table is non-empty → considered installed → `/install` returns 404.
+
+**Third, the entrypoint overwrites `.env` on every boot.** Even if you bypassed the first two, the wizard's `backend/.env` would be truncated and rebuilt by `: > .env` on the next restart. The only configuration source is the compose `deploy/docker/.env`.
+
+### 4.3 So how do you configure Docker
+
+**Answer: entirely in `deploy/docker/.env`, no wizard involved.**
+
+The entrypoint requires these three variables to be set and not left at sample values, otherwise it exits with `exit 1`:
+
+```bash
+INSTALL_ADMIN_PASSWORD=   # initial admin password; install_db.py uses it for cerbo
+DB_PASSWORD=              # application database password
+DB_ROOT_PASSWORD=         # MySQL root password (used to create the database)
+```
+
+Together with the four site addresses, that is everything Docker needs from you. See the next section.
+
+> **If your goal is to install via the wizard**, you actually want a bare-metal deployment, not Docker. See [Bare-metal deployment](bare-metal.md) — there is no entrypoint interference there and the wizard completes all four steps.
+
+### 4.4 Comparing the two deployment styles
+
+|                         | Docker deployment                  | Bare metal / BT Panel                  |
+| ----------------------- | ---------------------------------- | -------------------------------------- |
+| Initializer             | `entrypoint.sh` + `install_db.py`  | Web install wizard                     |
+| Config source           | `deploy/docker/.env`               | Wizard page, written to `backend/.env` |
+| Manual file editing     | Yes (one `.env`)                   | No (all in the browser)                |
+| Admin creation          | `cerbo` + `INSTALL_ADMIN_PASSWORD` | Chosen in wizard step 3                |
+| Is `/install` reachable | **No** (already installed)         | Yes (first deployment)                 |
 
 ---
 

@@ -143,15 +143,59 @@ chown www-data:www-data .env && chmod 600 .env
 
 ### 4.3 安装依赖并初始化
 
+先装依赖并预建目录：
+
 ```bash
 cd /opt/turaidc/backend
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 # 关键：先预建 Laravel 运行目录，再初始化（否则 optimize:clear 报 View path not found）
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views \
          storage/logs storage/app/public bootstrap/cache public/uploads public/media
+```
 
+初始化有两种方式，**选一种**：
+
+#### 方式一：Web 安装向导（推荐，无需手填配置）
+
+配好 Nginx 反代后，浏览器访问 `http://你的域名/install`，四步填完即可：
+
+| 步骤        | 内容                                            |
+| ----------- | ----------------------------------------------- |
+| 1. 环境检测 | PHP 扩展、目录权限、`.env` 可写性               |
+| 2. 依赖测试 | 数据库连通性、Redis 连通性（填了才测）          |
+| 3. 站点配置 | 站点名、四个地址、数据库、Redis、管理员账号密码 |
+| 4. 执行安装 | 写 `.env` → 建库 → 迁移 → 建管理员 → 写安装锁   |
+
+向导会自动生成 `APP_KEY`、创建数据库、导入 schema、跑迁移、建管理员，**不需要手写 `.env`**。
+
+前置条件：
+
+```bash
+# 数据库与 Redis 已就绪（4.1 已完成）
+# backend/.env.example 必须在场（向导以它为模板生成 .env）
+# backend/storage 与 bootstrap/cache 对 www-data 可写（4.4 的权限）
+chown -R www-data:www-data storage bootstrap/cache
+```
+
+向导的两条硬性校验（不满足会在对应步骤报错）：
+
+- 管理员密码**至少 12 位**
+- 四个站点地址必须是完整 URL 且 **origin 互不相同**（`scheme://host:port` 不能重复）
+
+装完后 `/install` 会自动返回 404（安装锁 + 管理员表双重判断），不会重复暴露。
+
+#### 方式二：命令行初始化（已有 `.env` 时）
+
+如果你已按 4.2 手写了 `.env`，直接跑：
+
+```bash
 python3 scripts/install_db.py
 ```
+
+它会导入 schema baseline、执行增量迁移、创建管理员 `cerbo`（密码取 `.env` 的 `INSTALL_ADMIN_PASSWORD`，未配置时随机生成并打印一次）。
+
+> **两种方式的区别**：向导适合「不想碰配置文件」的场景，全程网页操作；命令行适合「`.env` 已经准备好了」或「需要幂等重复执行」的场景。
+> 注意向导装完后管理员表非空，再跑 `install_db.py` 不会重复建管理员（`firstOrNew` 语义）。
 
 ### 4.4 权限
 

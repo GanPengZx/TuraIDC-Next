@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker-walkthrough.md
-sourceHash: 0c024c05f9721237b18b0c609ed42222386aebc4809904096341d6842e957c51
+sourceHash: a3b4626f5117c1ad243f7606f1872a5c570e2c92ff344837b8d12101a0b7271b
 translatedAt: 2026-12-15
 ---
 
@@ -223,6 +223,20 @@ Confirm:
 ---
 
 ## Step 4: Start
+
+### 4.0 First, about the install wizard
+
+If you expected to open `/install` and click through the setup like BT Panel does, reset that expectation: **under Docker, `/install` always returns 404**.
+
+Three mechanisms combine to cause this:
+
+1. **The container finishes installing on boot** — `entrypoint.sh` detects an empty database and runs `install_db.py` directly: schema import, migrations, admin `cerbo`
+2. **The wizard refuses installed sites** — `isInstalled()` treats "lock file exists OR `admin_users` has any row" as installed, and `cerbo` satisfies the second
+3. **The entrypoint overwrites `.env` on every boot** — even bypassing the first two, the wizard's `backend/.env` is truncated and rebuilt by `: > .env` on restart
+
+**So all Docker configuration happens in `deploy/docker/.env`** (done in Step 3). After startup you log in directly; no install page is involved.
+
+> **If you specifically want the install wizard**: that is a bare-metal / BT Panel scenario. See section 4.3 of [Bare-metal deployment](bare-metal.md) — no entrypoint interference there, so the wizard completes all four steps.
 
 ### 4.1 Choose a build method
 

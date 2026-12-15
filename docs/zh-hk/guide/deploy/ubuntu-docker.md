@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker.md
-sourceHash: b13ae13573dbb521144cd07ae7152d08514c1fd8f4c9f6c6549b4464b709a7a4
+sourceHash: 1b6040760ebe7d3c81b705a65262623f74c7acbea54be9cf11762941623c7662
 generated: zh-hk
 ---
 
@@ -142,24 +142,13 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 
 ---
 
-## 四、兩種初始化路徑（先讀這一節）
+## 四、為什麼 Docker 下看不到安裝嚮導
 
-系統有**兩套初始化機制**，Docker 部署默認走 A，但 B 也可用。搞清楚區別能省很多事。
+系統確實內置了 Web 安裝嚮導（`/install`），但 **Docker 部署下它一定打不開**。原因不是配置問題，是兩條初始化路徑互斥。
 
-### A. 自動初始化（Docker 默認）
+### 4.1 安裝嚮導長什麼樣
 
-容器啟動時 entrypoint 檢測數據庫表數量：
-
-- **空庫** → 跑 `install_db.py`：導入 schema、執行遷移、創建管理員 `cerbo`，密碼取 `.env` 的 `INSTALL_ADMIN_PASSWORD`
-- **有數據** → 只跑 `migrate --force` 做增量遷移
-
-站點地址、數據庫連接全部來自 `.env`。**不需要打開任何安裝頁面**，`docker compose up -d` 之後直接登錄即可。
-
-### B. 安裝嚮導（Web 界面）
-
-後端內置一個 Web 安裝嚮導：`http://服务器IP:8080/install`
-
-四步流程：
+裸機 / 寶塔部署時訪問 `http://你的地址/install` 會看到四步向導：
 
 | 步驟        | 內容                                            |
 | ----------- | ----------------------------------------------- |
@@ -168,34 +157,51 @@ DB_ROOT_PASSWORD=PLEASE_CHANGE_THIS_TO_A_DIFFERENT_STRONG_PASSWORD
 | 3. 站點配置 | 站點名、四個地址、數據庫、Redis、管理員賬號密碼 |
 | 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖   |
 
-### 該用哪個
+嚮導會自動生成 `APP_KEY`、建庫、導入 schema、跑遷移、創建管理員，全程不需要手改文件。
 
-| 場景              | 選擇          | 原因                                                              |
-| ----------------- | ------------- | ----------------------------------------------------------------- |
-| Docker 部署       | **A（默認）** | 地址與數據庫已在 `.env` 配好，entrypoint 自動完成，不需要再填一遍 |
-| 裸機 / 寶塔部署   | **B**         | 沒有 entrypoint，靠嚮導生成 `.env` 與建庫                         |
-| Docker 但想用嚮導 | B 也可以      | 見下方「用嚮導替代手改 .env」                                     |
+### 4.2 Docker 下為什麼打不開
 
-### 用嚮導替代手改 .env（Docker 場景）
+三處機制疊加，導致嚮導在 Docker 裡必然返回 404：
 
-如果不想在 `.env` 裡手填地址與密碼，可以讓嚮導來做：
+**第一，容器啟動就初始化完了。** `entrypoint.sh` 檢測到空庫時直接跑 `install_db.py`，導入 schema、跑遷移、創建管理員 `cerbo`。等你能訪問頁面時，數據庫已經裝好了。
 
-1. `.env` 裡**只留** `DB_ROOT_PASSWORD`（MySQL 容器建庫需要）與四個端口
-2. `docker compose up -d`
-3. 瀏覽器打開 `http://服务器IP:8080/install`
-4. 按嚮導填四個地址、數據庫（主機填 `mysql`、用戶名 `turaidc`、密碼用 `.env` 的 `DB_PASSWORD`）、管理員賬號
-5. 提交後向導會寫 `.env` 並完成建庫與遷移
+**第二，嚮導靠「已安裝」判斷拒絕訪問。** `InstallService::isInstalled()` 的判定是：
 
-> **重要限制**：`app` 容器的 `entrypoint.sh` 每次啟動都會執行 `> .env` **清空並重建** `backend/.env`，
-> 唯一配置源是 compose 的 `deploy/docker/.env`。所以嚮導寫入的配置在**容器重啟後會被覆蓋**。
->
-> 結論：
->
-> - **Docker 生產部署** → 以 compose 的 `.env` 為準，用方式 A（自動初始化），不要依賴嚮導
-> - **嚮導的價值場景** → 裸機 / 寶塔部署（沒有 entrypoint 覆蓋問題），見 [裸機部署](bare-metal.md)
-> - 想在 Docker 裡用嚮導試玩 → 可以，但重啟後配置回滾
->
-> 嚮導執行完會寫安裝鎖 `storage/install.lock` 並檢測管理員表，之後訪問 `/install` 返回 404。
+```php
+// 有安装锁，或管理员表里有任意一条记录，就认为已安装
+return is_file($this->lockPath())
+    || (Schema::hasTable('admin_users') && AdminUser::query()->exists());
+```
+
+`install_db.py` 創建了 `cerbo`，管理員表非空 → 判定為已安裝 → `/install` 返回 404。
+
+**第三，entrypoint 每次啟動都覆蓋 `.env`。** 即使你繞過前兩條進了嚮導，它寫入的 `backend/.env` 也會在下次容器重啟時被 `entrypoint.sh` 的 `: > .env` 清空重建，配置源永遠只有 compose 的 `deploy/docker/.env`。
+
+### 4.3 那 Docker 部署怎麼配
+
+**答案：全在 `deploy/docker/.env` 裡配，不用嚮導。**
+
+entrypoint 要求以下三個變量必須有值且不能是示例值，否則直接 `exit 1` 拒絕啟動：
+
+```bash
+INSTALL_ADMIN_PASSWORD=   # 管理员初始密码，install_db.py 用它建 cerbo
+DB_PASSWORD=              # 应用连库密码
+DB_ROOT_PASSWORD=         # MySQL root 密码（建库用）
+```
+
+加上四個站點地址，就是 Docker 部署需要你填的全部內容。詳見下一節。
+
+> **如果你的目標是「用嚮導安裝」**，説明你要的是裸機部署，不是 Docker。參見 [裸機部署](bare-metal.md)——那種部署方式沒有 entrypoint 干預，嚮導可以完整走完四步。
+
+### 4.4 兩種部署方式的對照
+
+| | Docker 部署 | 裸機 / 寶塔部署 |
+| ---- | ---- | ---- |
+| 初始化者 | `entrypoint.sh` + `install_db.py` | Web 安裝嚮導 |
+| 配置來源 | `deploy/docker/.env` | 嚮導頁面，寫入 `backend/.env` |
+| 需要手改文件 | 是（一個 `.env`） | 否（全在網頁填） |
+| 管理員創建 | `cerbo` + `INSTALL_ADMIN_PASSWORD` | 嚮導第 3 步自填 |
+| `/install` 能否訪問 | **不能**（已安裝） | 能（首次部署時） |
 
 ---
 

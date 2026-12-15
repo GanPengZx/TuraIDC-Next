@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/bare-metal.md
-sourceHash: 002e20bf49038127a818daa876667a35b1ecfc1e37e04df13181bf11a25572d0
+sourceHash: 75a688abe31a93c1ac0381c004cde15e0cfee07ae49994c4952ee763fd41dccf
 translatedAt: 2026-11-28
 ---
 
@@ -149,15 +149,59 @@ chown www-data:www-data .env && chmod 600 .env
 
 ### 4.3 Install Dependencies and Initialize
 
+Install dependencies and pre-create the runtime directories:
+
 ```bash
 cd /opt/turaidc/backend
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 # Important: create the Laravel runtime directories before initialization (otherwise optimize:clear reports View path not found)
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views \
          storage/logs storage/app/public bootstrap/cache public/uploads public/media
+```
 
+Then initialize — **pick one** of the two paths:
+
+#### Path 1: web install wizard (recommended, no manual config)
+
+After the Nginx reverse proxy is configured, open `http://YOUR_DOMAIN/install` and complete four steps:
+
+| Step                  | Content                                                                           |
+| --------------------- | --------------------------------------------------------------------------------- |
+| 1. Environment check  | PHP extensions, directory permissions, `.env` writability                         |
+| 2. Dependency test    | Database connectivity, Redis connectivity (only if provided)                      |
+| 3. Site configuration | Site name, four addresses, database, Redis, admin credentials                     |
+| 4. Install            | Writes `.env` → creates database → migrates → creates admin → writes install lock |
+
+The wizard generates `APP_KEY`, creates the database, imports the schema, runs migrations and creates the admin — **no manual `.env` editing**.
+
+Prerequisites:
+
+```bash
+# Database and Redis are ready (done in 4.1)
+# backend/.env.example must exist (the wizard uses it as the template for .env)
+# backend/storage and bootstrap/cache must be writable by www-data (4.4 permissions)
+chown -R www-data:www-data storage bootstrap/cache
+```
+
+Two hard validations (the wizard errors at the relevant step if unmet):
+
+- Admin password **at least 12 characters**
+- All four site addresses must be full URLs with **distinct origins** (`scheme://host:port` cannot repeat)
+
+After a successful install `/install` returns 404 automatically (lock file plus non-empty admin table), so it is never exposed again.
+
+#### Path 2: command-line initialization (when `.env` already exists)
+
+If you already wrote `.env` in 4.2, run:
+
+```bash
 python3 scripts/install_db.py
 ```
+
+It imports the schema baseline, applies incremental migrations and creates admin `cerbo` (password from `INSTALL_ADMIN_PASSWORD`; generated and printed once if unset).
+
+> **Difference**: the wizard suits "I do not want to touch config files"; the CLI suits "`.env` is already prepared" or "I need idempotent re-runs".
+> After a wizard install the admin table is non-empty, so re-running `install_db.py` will not duplicate the admin (`firstOrNew` semantics).
 
 ### 4.4 Permissions
 

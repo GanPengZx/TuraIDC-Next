@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/ubuntu-docker-walkthrough.md
-sourceHash: 0c024c05f9721237b18b0c609ed42222386aebc4809904096341d6842e957c51
+sourceHash: a3b4626f5117c1ad243f7606f1872a5c570e2c92ff344837b8d12101a0b7271b
 generated: zh-tw
 ---
 
@@ -45,11 +45,11 @@ nproc
 
 最低要求：
 
-| 项 | 最低 | 建议 |
-| ---- | ---- | ---- |
-| 内存 | 2 GB | 4 GB |
+| 项   | 最低  | 建议  |
+| ---- | ----- | ----- |
+| 内存 | 2 GB  | 4 GB  |
 | 磁盘 | 20 GB | 40 GB |
-| CPU | 1 核 | 2 核 |
+| CPU  | 1 核  | 2 核  |
 
 内存不足 2GB 时，MySQL 8 很可能 OOM。
 
@@ -227,6 +227,20 @@ grep -E "^(APP_URL|FRONTEND_URL|CLIENT_CONSOLE_URL|ADMIN_URL|INSTALL_ADMIN_PASSW
 
 ## 第 4 步：啟動
 
+### 4.0 先說清楚：Docker 下沒有安裝嚮導
+
+如果你預期像寶塔那樣開啟 `/install` 一步步裝，這裡要糾正預期：**Docker 部署下 `/install` 一定返回 404**。
+
+三處機制疊加導致：
+
+1. **容器啟動就裝完了** —— `entrypoint.sh` 檢測到空庫直接跑 `install_db.py`，匯入 schema、跑遷移、建管理員 `cerbo`
+2. **嚮導拒絕已安裝的站點** —— `isInstalled()` 判定「有安裝鎖 或 `admin_users` 表非空」，`cerbo` 一建出來就命中
+3. **entrypoint 每次啟動覆蓋 `.env`** —— 即使繞過前兩條，嚮導寫的 `backend/.env` 也會被下次啟動的 `: > .env` 清空重建
+
+**所以 Docker 部署的配置全部在 `deploy/docker/.env` 裡做**（第 3 步已完成）。啟動後直接登入，不需要任何安裝頁面。
+
+> **如果你就是想用安裝嚮導**：那是裸機 / 寶塔部署的場景，見 [裸機部署](bare-metal.md) 的 4.3 節。那種方式沒有 entrypoint 干預，嚮導能完整走完四步。
+
 ### 4.1 選擇構建方式
 
 **方式 A：本地構建（推薦，域名是你自己的必須用這個）**
@@ -349,10 +363,10 @@ http://你的服务器IP:8083
 
 ### 6.2 登入
 
-| 項 | 值 |
-| ---- | ---- |
-| 使用者名稱 | `cerbo` |
-| 密碼 | `.env` 裡的 `INSTALL_ADMIN_PASSWORD` |
+| 項     | 值                                   |
+| ------ | ------------------------------------ |
+| 使用者名稱 | `cerbo`                              |
+| 密碼   | `.env` 裡的 `INSTALL_ADMIN_PASSWORD` |
 
 ### 6.3 立刻改密碼
 
@@ -643,13 +657,13 @@ docker compose logs app | tail -50
 
 對照報錯：
 
-| 報錯關鍵字 | 原因 | 解決 |
-| ---- | ---- | ---- |
-| `请修改 INSTALL_ADMIN_PASSWORD` | 用了示例值 | 改 `.env` |
-| `DB_PASSWORD 不能与 DB_ROOT_PASSWORD 相同` | 兩密碼一樣 | 改成不同值 |
-| `APP_KEY` | 手動設了 `APP_KEY` 環境變數 | 從 `.env` 刪掉這行 |
-| `Access denied for user` | 資料庫密碼不一致 | 見 9.2 |
-| `Connection refused` 到 mysql | MySQL 還沒就緒 | 等幾分鐘，看 `docker compose logs mysql` |
+| 報錯關鍵字                                 | 原因                        | 解決                                     |
+| ------------------------------------------ | --------------------------- | ---------------------------------------- |
+| `请修改 INSTALL_ADMIN_PASSWORD`            | 用了示例值                  | 改 `.env`                                |
+| `DB_PASSWORD 不能与 DB_ROOT_PASSWORD 相同` | 兩密碼一樣                  | 改成不同值                               |
+| `APP_KEY`                                  | 手動設了 `APP_KEY` 環境變數 | 從 `.env` 刪掉這行                       |
+| `Access denied for user`                   | 資料庫密碼不一致            | 見 9.2                                   |
+| `Connection refused` 到 mysql              | MySQL 還沒就緒              | 等幾分鐘，看 `docker compose logs mysql` |
 
 ### 9.2 資料庫密碼改錯了
 
@@ -954,16 +968,16 @@ curl -s http://127.0.0.1:8080/api/ready
 
 ## 附：目錄與埠對照
 
-| 項 | 值 |
-| ---- | ---- |
-| 程式碼目錄 | `/opt/turaidc` |
-| 部署目錄 | `/opt/turaidc/deploy/docker` |
-| 配置檔案 | `/opt/turaidc/deploy/docker/.env` |
-| 備份目錄 | `/opt/turaidc/deploy/docker/backups` |
-| 容器名 | `turaidc-mysql` / `turaidc-redis` / `turaidc-app` / `turaidc-frontends` |
-| 預設埠 | 8080 API / 8081 官網 / 8082 控制台 / 8083 管理端 |
-| 預設管理員 | `cerbo` |
-| 資料卷 | `mysql-data` / `redis-data` / `app-storage` / `app-uploads` / `app-media` |
+| 項         | 值                                                                        |
+| ---------- | ------------------------------------------------------------------------- |
+| 程式碼目錄   | `/opt/turaidc`                                                            |
+| 部署目錄   | `/opt/turaidc/deploy/docker`                                              |
+| 配置檔案   | `/opt/turaidc/deploy/docker/.env`                                         |
+| 備份目錄   | `/opt/turaidc/deploy/docker/backups`                                      |
+| 容器名     | `turaidc-mysql` / `turaidc-redis` / `turaidc-app` / `turaidc-frontends`   |
+| 預設埠   | 8080 API / 8081 官網 / 8082 控制台 / 8083 管理端                          |
+| 預設管理員 | `cerbo`                                                                   |
+| 資料卷     | `mysql-data` / `redis-data` / `app-storage` / `app-uploads` / `app-media` |
 
 查資料卷實際位置：
 

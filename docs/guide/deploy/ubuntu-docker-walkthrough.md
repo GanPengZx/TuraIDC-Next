@@ -220,6 +220,20 @@ grep -E "^(APP_URL|FRONTEND_URL|CLIENT_CONSOLE_URL|ADMIN_URL|INSTALL_ADMIN_PASSW
 
 ## 第 4 步：启动
 
+### 4.0 先说清楚：Docker 下没有安装向导
+
+如果你预期像宝塔那样打开 `/install` 一步步装，这里要纠正预期：**Docker 部署下 `/install` 一定返回 404**。
+
+三处机制叠加导致：
+
+1. **容器启动就装完了** —— `entrypoint.sh` 检测到空库直接跑 `install_db.py`，导入 schema、跑迁移、建管理员 `cerbo`
+2. **向导拒绝已安装的站点** —— `isInstalled()` 判定「有安装锁 或 `admin_users` 表非空」，`cerbo` 一建出来就命中
+3. **entrypoint 每次启动覆盖 `.env`** —— 即使绕过前两条，向导写的 `backend/.env` 也会被下次启动的 `: > .env` 清空重建
+
+**所以 Docker 部署的配置全部在 `deploy/docker/.env` 里做**（第 3 步已完成）。启动后直接登录，不需要任何安装页面。
+
+> **如果你就是想用安装向导**：那是裸机 / 宝塔部署的场景，见 [裸机部署](bare-metal.md) 的 4.3 节。那种方式没有 entrypoint 干预，向导能完整走完四步。
+
 ### 4.1 选择构建方式
 
 **方式 A：本地构建（推荐，域名是你自己的必须用这个）**

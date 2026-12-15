@@ -1,6 +1,6 @@
 ---
 source: guide/deploy/bare-metal.md
-sourceHash: 002e20bf49038127a818daa876667a35b1ecfc1e37e04df13181bf11a25572d0
+sourceHash: 75a688abe31a93c1ac0381c004cde15e0cfee07ae49994c4952ee763fd41dccf
 generated: zh-hk
 ---
 
@@ -150,15 +150,59 @@ chown www-data:www-data .env && chmod 600 .env
 
 ### 4.3 安裝依賴並初始化
 
+先裝依賴並預建目錄：
+
 ```bash
 cd /opt/turaidc/backend
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 # 关键：先预建 Laravel 运行目录，再初始化（否则 optimize:clear 报 View path not found）
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views \
          storage/logs storage/app/public bootstrap/cache public/uploads public/media
+```
 
+初始化有兩種方式，**選一種**：
+
+#### 方式一：Web 安裝嚮導（推薦，無需手填配置）
+
+配好 Nginx 反代後，瀏覽器訪問 `http://你的域名/install`，四步填完即可：
+
+| 步驟 | 內容 |
+| ---- | ---- |
+| 1. 環境檢測 | PHP 擴展、目錄權限、`.env` 可寫性 |
+| 2. 依賴測試 | 數據庫連通性、Redis 連通性（填了才測） |
+| 3. 站點配置 | 站點名、四個地址、數據庫、Redis、管理員賬號密碼 |
+| 4. 執行安裝 | 寫 `.env` → 建庫 → 遷移 → 建管理員 → 寫安裝鎖 |
+
+嚮導會自動生成 `APP_KEY`、創建數據庫、導入 schema、跑遷移、建管理員，**不需要手寫 `.env`**。
+
+前置條件：
+
+```bash
+# 数据库与 Redis 已就绪（4.1 已完成）
+# backend/.env.example 必须在场（向导以它为模板生成 .env）
+# backend/storage 与 bootstrap/cache 对 www-data 可写（4.4 的权限）
+chown -R www-data:www-data storage bootstrap/cache
+```
+
+嚮導的兩條硬性校驗（不滿足會在對應步驟報錯）：
+
+- 管理員密碼**至少 12 位**
+- 四個站點地址必須是完整 URL 且 **origin 互不相同**（`scheme://host:port` 不能重複）
+
+裝完後 `/install` 會自動返回 404（安裝鎖 + 管理員表雙重判斷），不會重複暴露。
+
+#### 方式二：命令行初始化（已有 `.env` 時）
+
+如果你已按 4.2 手寫了 `.env`，直接跑：
+
+```bash
 python3 scripts/install_db.py
 ```
+
+它會導入 schema baseline、執行增量遷移、創建管理員 `cerbo`（密碼取 `.env` 的 `INSTALL_ADMIN_PASSWORD`，未配置時隨機生成並打印一次）。
+
+> **兩種方式的區別**：嚮導適合「不想碰配置文件」的場景，全程網頁操作；命令行適合「`.env` 已經準備好了」或「需要冪等重複執行」的場景。
+> 注意嚮導裝完後管理員表非空，再跑 `install_db.py` 不會重複建管理員（`firstOrNew` 語義）。
 
 ### 4.4 權限
 
