@@ -13,6 +13,7 @@ use App\Models\InvoiceApplication;
 use App\Models\InvoiceApplicationItem;
 use App\Models\InvoiceTitle;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -471,41 +472,18 @@ class TaxInvoiceService
     }
 
     /**
-     * 金额转整数分。
+     * 金额转整数分：委托 Money::toCents（字符串切分，不进 float）。
      *
-     * 全程走整数分而不是 float：开票金额要和税务对账，
-     * float 在累加时会出现 0.01 级别的漂移，账就对不上。
+     * 开票金额要与税务系统逐笔核对，float 累加的表示误差会让账差一分。
+     * 口径统一在 Money 里，避免多个服务各写一份实现后逐渐分叉。
      */
     private function toCents(mixed $value): int
     {
-        if ($value === null || $value === '') {
-            return 0;
-        }
-
-        // 用字符串运算避免 float 中转：decimal 字段读出来是字符串，直接按小数点切分
-        $string = (string) $value;
-        $negative = str_starts_with($string, '-');
-        $string = ltrim($string, '-+');
-
-        $parts = explode('.', $string, 2);
-        $integer = (int) ($parts[0] === '' ? '0' : $parts[0]);
-        $fraction = $parts[1] ?? '';
-        $fraction = str_pad(substr($fraction.'000', 0, 3), 3, '0');
-
-        // 第三位用于四舍五入（decimal(12,2) 不会有第三位，但防御性处理）
-        $cents = $integer * 100 + (int) substr($fraction, 0, 2);
-        if ((int) substr($fraction, 2, 1) >= 5) {
-            $cents++;
-        }
-
-        return $negative ? -$cents : $cents;
+        return Money::toCents($value);
     }
 
     private function fromCents(int $cents): string
     {
-        $sign = $cents < 0 ? '-' : '';
-        $abs = abs($cents);
-
-        return $sign.intdiv($abs, 100).'.'.str_pad((string) ($abs % 100), 2, '0', STR_PAD_LEFT);
+        return Money::fromCents($cents);
     }
 }

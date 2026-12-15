@@ -9,6 +9,7 @@ use App\Models\CreditRecord;
 use App\Models\Invoice;
 use App\Models\User;
 use App\Models\UserAccount;
+use App\Support\Money;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -328,35 +329,18 @@ class CreditService
     }
 
     /**
-     * 金额转整数分。与 TaxInvoiceService 同一套口径：走字符串切分，不进 float。
+     * 金额转整数分：委托 Money::toCents（字符串切分，不进 float）。
+     *
+     * 这里保留一个薄封装而不是直接调 Money：调用点有 10 余处，
+     * 全部改成静态调用会让「金额口径统一在本类」这条线索散掉。
      */
     private function toCents(mixed $value): int
     {
-        if ($value === null || $value === '') {
-            return 0;
-        }
-
-        $string = (string) $value;
-        $negative = str_starts_with($string, '-');
-        $string = ltrim($string, '-+');
-
-        $parts = explode('.', $string, 2);
-        $integer = (int) ($parts[0] === '' ? '0' : $parts[0]);
-        $fraction = str_pad(substr(($parts[1] ?? '').'000', 0, 3), 3, '0');
-
-        $cents = $integer * 100 + (int) substr($fraction, 0, 2);
-        if ((int) substr($fraction, 2, 1) >= 5) {
-            $cents++;
-        }
-
-        return $negative ? -$cents : $cents;
+        return Money::toCents($value);
     }
 
     private function fromCents(int $cents): string
     {
-        $sign = $cents < 0 ? '-' : '';
-        $abs = abs($cents);
-
-        return $sign.intdiv($abs, 100).'.'.str_pad((string) ($abs % 100), 2, '0', STR_PAD_LEFT);
+        return Money::fromCents($cents);
     }
 }
