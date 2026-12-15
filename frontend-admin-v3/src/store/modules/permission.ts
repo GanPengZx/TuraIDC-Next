@@ -169,6 +169,8 @@ const ADMIN_MENU_GROUPS: MenuNodeConfig[] = [
           { path: '/admin/finance/ledger', title: { zh_CN: '资金流水', en_US: 'Ledger' } },
           // 开票管理是税务发票，与账单（应收）不同：账单是"该收多少"，开票是"开出税务票据"。
           { path: '/admin/finance/tax-invoices', title: { zh_CN: '开票管理', en_US: 'Tax Invoices' } },
+          // 合同管理：企业客户采购必备
+          { path: '/admin/finance/contracts', title: { zh_CN: '合同管理', en_US: 'Contracts' } },
         ],
       },
       // 经营报表三张：产品收入 / 年度收入 / 收入排名。页内是 tab 条，侧栏只留 1 个入口，
